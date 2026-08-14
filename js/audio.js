@@ -1,12 +1,12 @@
 /**
- * Cyber Breakout - Audio System (Web Audio API Synthesizer)
+ * BALL x PIT - Audio System
  */
 class SoundManager {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
     this.enabled = true;
-    this.volume = 0.7; // 0.0 - 1.0
+    this.volume = 0.7;
   }
 
   init() {
@@ -61,72 +61,41 @@ class SoundManager {
     } catch (e) {}
   }
 
-  // パドル反射音
-  paddleHit(offsetRatio = 0) {
+  // ボール通常ヒット音
+  ballHit() {
     if (!this.enabled) return;
     this.init();
-    const freq = 440 + offsetRatio * 200;
-    this.playTone(freq, 'triangle', 0.07, 0.22);
+    const freq = 480 + Math.random() * 80;
+    this.playTone(freq, 'triangle', 0.05, 0.15);
   }
 
-  // 壁反射音
-  wallHit() {
-    if (!this.enabled) return;
-    this.playTone(280, 'square', 0.04, 0.12);
-  }
-
-  // ブロック破壊・消去音（歯切れよく爽快なチップチューン音）
-  brickBreak(combo = 1) {
+  // ライトニング電撃連鎖音
+  lightningShock() {
     if (!this.enabled) return;
     this.init();
     try {
-      const baseFreq = 540;
-      const pitchMultiplier = Math.min(2.8, 1 + (combo - 1) * 0.1);
-      const freq = baseFreq * pitchMultiplier;
-
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.8, this.ctx.currentTime + 0.08);
+      osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.08);
 
-      gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
 
       osc.connect(gain);
       gain.connect(this.masterGain || this.ctx.destination);
-
       osc.start();
-      osc.stop(this.ctx.currentTime + 0.1);
-
-      // 同時に短いクリック高音を追加してアタック感を強調
-      const osc2 = this.ctx.createOscillator();
-      const gain2 = this.ctx.createGain();
-      osc2.type = 'square';
-      osc2.frequency.setValueAtTime(freq * 2, this.ctx.currentTime);
-      gain2.gain.setValueAtTime(0.15, this.ctx.currentTime);
-      gain2.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.04);
-      osc2.connect(gain2);
-      gain2.connect(this.masterGain || this.ctx.destination);
-      osc2.start();
-      osc2.stop(this.ctx.currentTime + 0.04);
+      osc.stop(this.ctx.currentTime + 0.08);
     } catch (e) {}
   }
 
-  // 強化ブロックの打撃音（まだ破壊されていない時）
-  brickArmorHit() {
-    if (!this.enabled) return;
-    this.init();
-    this.playTone(240, 'sawtooth', 0.06, 0.2);
-  }
-
-  // 爆発音
+  // ファイア/ボム爆発音
   explosion() {
     if (!this.enabled) return;
     this.init();
     try {
-      const bufferSize = this.ctx.sampleRate * 0.25;
+      const bufferSize = this.ctx.sampleRate * 0.2;
       const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
       const output = buffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) {
@@ -138,130 +107,97 @@ class SoundManager {
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(900, this.ctx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(70, this.ctx.currentTime + 0.25);
+      filter.frequency.setValueAtTime(800, this.ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.2);
 
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
+      gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
 
       whiteNoise.connect(filter);
       filter.connect(gain);
       gain.connect(this.masterGain || this.ctx.destination);
 
       whiteNoise.start();
-      whiteNoise.stop(this.ctx.currentTime + 0.25);
+      whiteNoise.stop(this.ctx.currentTime + 0.2);
     } catch (e) {}
   }
 
-  // 動く的（ターゲット）出現アラート音
-  targetSpawn() {
+  // アイス凍結音
+  freeze() {
     if (!this.enabled) return;
     this.init();
-    const freqs = [700, 900, 1100];
-    freqs.forEach((f, i) => {
-      setTimeout(() => {
-        this.playTone(f, 'sine', 0.06, 0.15);
-      }, i * 60);
-    });
+    this.playTone(980, 'sine', 0.12, 0.18);
+    setTimeout(() => this.playTone(1320, 'sine', 0.15, 0.15), 30);
   }
 
-  // 動く的（ターゲット）破壊ボーナス音
-  targetDestroy() {
+  // ポイズン毒散布音
+  poison() {
     if (!this.enabled) return;
     this.init();
-    const notes = [659.25, 830.61, 987.77, 1318.51, 1661.22];
+    this.playTone(320, 'sawtooth', 0.08, 0.15);
+  }
+
+  // EXPジェム取得音
+  gemCollect() {
+    if (!this.enabled) return;
+    this.init();
+    const freq = 600 + Math.random() * 300;
+    this.playTone(freq, 'sine', 0.05, 0.08);
+  }
+
+  // ゴールドコイン取得音
+  goldCollect() {
+    if (!this.enabled) return;
+    this.init();
+    this.playTone(987.77, 'triangle', 0.06, 0.12);
+    setTimeout(() => this.playTone(1318.51, 'triangle', 0.08, 0.15), 40);
+  }
+
+  // レベルアップファンファーレ
+  levelUp() {
+    if (!this.enabled) return;
+    this.init();
+    const notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach((freq, idx) => {
       setTimeout(() => {
-        this.playTone(freq, 'triangle', 0.18, 0.25);
-      }, idx * 50);
+        this.playTone(freq, 'triangle', 0.2, 0.25);
+      }, idx * 70);
     });
   }
 
-  // アイテム取得音（上昇アルペジオ）
-  powerUpCollect() {
+  // カード選択音
+  cardSelect() {
     if (!this.enabled) return;
     this.init();
-    const notes = [587.33, 739.99, 880.0, 1174.66];
-    notes.forEach((freq, idx) => {
-      setTimeout(() => {
-        this.playTone(freq, 'sine', 0.12, 0.18);
-      }, idx * 45);
-    });
+    this.playTone(880, 'sine', 0.08, 0.2);
+    setTimeout(() => this.playTone(1760, 'sine', 0.12, 0.2), 60);
   }
 
-  // レーザー発射音
-  laserShoot() {
+  // バースト射出音
+  burstLaunch() {
     if (!this.enabled) return;
     this.init();
-    try {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(950, this.ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(200, this.ctx.currentTime + 0.09);
-
-      gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.09);
-
-      osc.connect(gain);
-      gain.connect(this.masterGain || this.ctx.destination);
-
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.09);
-    } catch (e) {}
+    this.playTone(330, 'sawtooth', 0.15, 0.25);
+    setTimeout(() => this.playTone(660, 'sawtooth', 0.12, 0.2), 50);
   }
 
-  // ボールロスト音
-  ballLost() {
+  // パドル被ダメージ音
+  paddleDamage() {
     if (!this.enabled) return;
     this.init();
-    try {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(350, this.ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.35);
-
-      gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
-
-      osc.connect(gain);
-      gain.connect(this.masterGain || this.ctx.destination);
-
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.35);
-    } catch (e) {}
+    this.playTone(150, 'sawtooth', 0.2, 0.3);
   }
 
-  // ステージクリア音
-  stageClear() {
-    if (!this.enabled) return;
-    this.init();
-    const chords = [
-      [523.25, 659.25, 783.99],
-      [587.33, 739.99, 880.0],
-      [659.25, 830.61, 987.77],
-      [783.99, 987.77, 1174.66, 1567.98]
-    ];
-    chords.forEach((chord, step) => {
-      setTimeout(() => {
-        chord.forEach(freq => {
-          this.playTone(freq, 'triangle', 0.25, 0.15);
-        });
-      }, step * 120);
-    });
-  }
-
-  // ゲームオーバー音
+  // ゲームオーバー
   gameOver() {
     if (!this.enabled) return;
     this.init();
-    const notes = [370, 349, 330, 293, 220];
+    const notes = [370, 330, 293, 220];
     notes.forEach((freq, idx) => {
       setTimeout(() => {
         this.playTone(freq, 'sawtooth', 0.22, 0.2);
-      }, idx * 110);
+      }, idx * 100);
     });
   }
 }
