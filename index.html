@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BALL x PIT - ローグライト・ブロック崩し</title>
-  <meta name="description" content="BALL x PITスタイルのローグライト・ボールフュージョン・ブロック崩しサバイバルゲーム。">
+  <title>ORB x PIT - 深淵の魔球サバイバー</title>
+  <meta name="description" content="深淵のモンスターを多彩な属性魔球と遺物アクセサリで撃退する、ローグライト・ブロック崩しサバイバルゲーム。">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div class="game-wrapper">
@@ -65,11 +65,14 @@
       </div>
     </header>
 
-    <!-- Ball Deck HUD (現在所持している属性ボール一覧) -->
-    <div class="ball-deck-bar" id="ball-deck-bar">
-      <span class="deck-label">BALL DECK:</span>
-      <div class="deck-slots" id="deck-slots">
-        <!-- JSで動的生成 -->
+    <!-- Sub HUD Bar: Ball Deck & Accessories (Icon Only) -->
+    <div class="deck-accessory-container">
+      <div class="slots-group" title="所持ボール">
+        <div class="deck-slots" id="deck-slots"></div>
+      </div>
+      <div class="slots-divider"></div>
+      <div class="slots-group" title="所持レリック（遺物）">
+        <div class="accessory-slots" id="accessory-slots"></div>
       </div>
     </div>
 
@@ -81,7 +84,7 @@
       <div class="modal-overlay" id="start-modal">
         <div class="modal-card town-hub">
           <div class="neon-title-box">
-            <h1 class="game-title">BALL<span class="highlight"> x </span>PIT</h1>
+            <h1 class="game-title">ORB<span class="highlight"> x </span>PIT</h1>
             <p class="subtitle">ROGUE-LITE BRICK SURVIVOR</p>
           </div>
 
@@ -108,8 +111,8 @@
         <div class="modal-card levelup-card">
           <div class="levelup-header">
             <span class="levelup-badge">LEVEL UP!</span>
-            <h2>強化アビリティ・ボールを選択</h2>
-            <p class="levelup-sub">ピットの魔力でボールを進化させよ</p>
+            <h2>強化オーブ・遺物（レリック）を選択</h2>
+            <p class="levelup-sub">数字キー [ 1 ] [ 2 ] [ 3 ] または矢印 + SPACE で選択</p>
           </div>
           <div class="card-choices-grid" id="card-choices-grid">
             <!-- 3枚のスキルカードをJSで生成 -->
@@ -166,15 +169,16 @@
       <div class="hud-helper">
         <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> / マウス : 移動</span>
         <span><kbd>SPACE</kbd> : 一斉バースト射出</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> : 強化選択</span>
         <span><kbd>P</kbd> : ポーズ</span>
         <span><kbd>M</kbd> : 消音</span>
       </div>
     </footer>
   </div>
 
-  <script src="js/audio.js?v=4"></script>
-  <script src="js/particles.js?v=4"></script>
-  <script src="js/entities.js?v=4"></script>
-  <script src="js/game.js?v=4"></script>
+  <script src="js/audio.js?v=5"></script>
+  <script src="js/particles.js?v=5"></script>
+  <script src="js/entities.js?v=5"></script>
+  <script src="js/game.js?v=5"></script>
 </body>
 </html>

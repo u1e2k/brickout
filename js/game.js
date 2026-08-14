@@ -1,9 +1,10 @@
 /**
- * BALL x PIT - Main Rogue-lite Game Engine
+ * ORB x PIT - Main Rogue-lite Game Engine
  */
 
-// アップグレードカード定義プール
+// アップグレードカード定義プール（ボール、パッシブ、アクセサリ）
 const UPGRADE_CARD_POOL = [
+  // ボール系
   {
     id: 'ADD_LIGHTNING',
     type: 'BALL',
@@ -67,6 +68,63 @@ const UPGRADE_CARD_POOL = [
     desc: '衝突時に子弾を2発分裂射出する増殖ボールを追加。',
     apply: (game) => game.addBallToDeck('MULTI')
   },
+
+  // 遺物・アクセサリ系（RELIC）
+  {
+    id: 'RELIC_MAGNET',
+    type: 'RELIC',
+    title: '🧲 マグネットリング',
+    icon: '🧲',
+    rarity: 'rare',
+    desc: 'EXPジェムの吸引範囲と回収スピードが2倍に超強化！',
+    apply: (game) => game.addAccessory('RELIC_MAGNET', 'マグネットリング', '🧲')
+  },
+  {
+    id: 'RELIC_VAMPIRE',
+    type: 'RELIC',
+    title: '🩸 吸血の牙',
+    icon: '🩸',
+    rarity: 'rare',
+    desc: '敵撃破時に15%の確率で拠点HPが +1 回復する。',
+    apply: (game) => game.addAccessory('RELIC_VAMPIRE', '吸血の牙', '🩸')
+  },
+  {
+    id: 'RELIC_AEGIS',
+    type: 'RELIC',
+    title: '🛡️ イージスの大盾',
+    icon: '🛡️',
+    rarity: 'epic',
+    desc: 'モンスターが拠点に到達した時の被ダメージを40%軽減！',
+    apply: (game) => game.addAccessory('RELIC_AEGIS', 'イージスの大盾', '🛡️')
+  },
+  {
+    id: 'RELIC_CHRONO',
+    type: 'RELIC',
+    title: '⌛ 時の砂時計',
+    icon: '⌛',
+    rarity: 'rare',
+    desc: '敵モンスター全体の降下スピードが常時25%遅延する。',
+    apply: (game) => game.addAccessory('RELIC_CHRONO', '時の砂時計', '⌛')
+  },
+  {
+    id: 'RELIC_CROWN',
+    type: 'RELIC',
+    title: '👑 黄金の王冠',
+    icon: '👑',
+    rarity: 'rare',
+    desc: '敵撃破時＆ウェーブクリア時の獲得GOLDが +50% 増加！',
+    apply: (game) => game.addAccessory('RELIC_CROWN', '黄金の王冠', '👑')
+  },
+  {
+    id: 'RELIC_TALISMAN',
+    type: 'RELIC',
+    title: '🔥 業火のタリスマン',
+    icon: '🔥',
+    rarity: 'epic',
+    desc: '全ボールの衝突時に20%の確率で追加の炎上小爆破が発生！',
+    apply: (game) => game.addAccessory('RELIC_TALISMAN', '業火のタリスマン', '🔥')
+  },
+
   // パッシブ強化カード
   {
     id: 'PASSIVE_DAMAGE',
@@ -93,7 +151,7 @@ const UPGRADE_CARD_POOL = [
     icon: '⚡',
     rarity: 'rare',
     desc: 'ボールの自動連射間隔が 25% 短縮される。',
-    apply: (game) => { game.autoShootInterval = Math.max(12, Math.floor(game.autoShootInterval * 0.75)); }
+    apply: (game) => { game.autoShootInterval = Math.max(20, Math.floor(game.autoShootInterval * 0.75)); }
   },
   {
     id: 'PASSIVE_PADDLE_WIDTH',
@@ -165,6 +223,7 @@ class Game {
     this.hpBarFill = document.getElementById('hp-bar-fill');
     this.hpBarText = document.getElementById('hp-bar-text');
     this.deckSlots = document.getElementById('deck-slots');
+    this.accessorySlots = document.getElementById('accessory-slots');
     this.soundBtn = document.getElementById('sound-btn');
     this.volumeSlider = document.getElementById('volume-slider');
     this.pauseBtn = document.getElementById('pause-btn');
@@ -211,18 +270,16 @@ class Game {
     this.damageMultiplier = 1.0;
     this.critChance = 0.05;
     this.goldMultiplier = 1.0;
-    this.autoShootInterval = 35; // フレーム間隔 (約0.58秒)
+    this.autoShootInterval = 35;
     this.autoShootTimer = 0;
 
     // ゲームエンティティ
     this.paddle = new Paddle(this.canvas.width, this.canvas.height);
     this.balls = [];
-    this.ballDeck = ['NORMAL']; // デッキ構成
+    this.ballDeck = ['NORMAL'];
+    this.accessories = []; // 所持アクセサリ一覧
     this.bricks = [];
     this.expGems = [];
-
-    // モンスター進軍タイマー
-    this.monsterAdvanceTimer = 400; // 約6.6秒ごとに1段下降
 
     // 入力
     this.keys = {};
@@ -300,7 +357,6 @@ class Game {
     window.addEventListener('keyup', handleKeyUp);
     document.addEventListener('keyup', handleKeyUp);
 
-    // マウス操作
     this.canvas.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
       const scaleX = this.canvas.width / rect.width;
@@ -318,7 +374,6 @@ class Game {
       }
     });
 
-    // 音量スライダー
     if (this.volumeSlider) {
       this.volumeSlider.addEventListener('input', (e) => {
         window.soundManager.init();
@@ -328,7 +383,6 @@ class Game {
       });
     }
 
-    // ボタン
     this.startGameBtn.addEventListener('click', () => {
       window.soundManager.init();
       this.startRun();
@@ -376,7 +430,6 @@ class Game {
     }
   }
 
-  // 拠点キャンプのレンダリング
   renderTownHub() {
     this.townGoldDisplay.textContent = `💰 所持GOLD: ${this.savedGold}`;
     let html = '';
@@ -426,7 +479,6 @@ class Game {
     }
   }
 
-  // 出撃開始（ピット潜入）
   startRun() {
     this.state = 'PLAYING';
     this.wave = 1;
@@ -436,7 +488,6 @@ class Game {
     this.exp = 0;
     this.expToNext = 50;
 
-    // 永続アップグレードを反映
     const extraHp = (this.savedTownUpgrades['TOWN_BASE_HP'] || 0) * 20;
     this.maxHp = 100 + extraHp;
     this.hp = this.maxHp;
@@ -453,8 +504,9 @@ class Game {
       this.ballDeck.push('NORMAL');
     }
 
+    this.accessories = [];
     this.critChance = 0.05;
-    this.autoShootInterval = 35;
+    this.autoShootInterval = 90; // 初期レートを約1.5秒に1発へ引き下げ
     this.autoShootTimer = 0;
 
     this.paddle.reset();
@@ -469,6 +521,7 @@ class Game {
 
     this.spawnWave(this.wave);
     this.renderDeckSlots();
+    this.renderAccessorySlots();
     this.updateHUD();
 
     requestAnimationFrame((t) => this.gameLoop(t));
@@ -484,7 +537,7 @@ class Game {
     this.updateHUD();
   }
 
-  // デッキスロットの描画
+  // デッキスロットの描画（アイコンのみ）
   renderDeckSlots() {
     const counts = {};
     this.ballDeck.forEach(id => {
@@ -495,17 +548,34 @@ class Game {
     for (const [id, count] of Object.entries(counts)) {
       const cfg = BALL_TYPES[id] || BALL_TYPES.NORMAL;
       html += `
-        <div class="deck-ball-tag" style="border-color:${cfg.color}; color:${cfg.color}">
+        <div class="deck-ball-tag" style="border-color:${cfg.color}; color:${cfg.color}" title="${cfg.name}">
           <span>${cfg.icon}</span>
-          <span>${cfg.name}</span>
-          <span class="count">x${count}</span>
+          ${count > 1 ? `<span class="count">x${count}</span>` : ''}
         </div>
       `;
     }
     this.deckSlots.innerHTML = html;
   }
 
-  // ボール追加
+  // 遺物スロットの描画（アイコンのみ）
+  renderAccessorySlots() {
+    if (!this.accessorySlots) return;
+    if (this.accessories.length === 0) {
+      this.accessorySlots.innerHTML = '';
+      return;
+    }
+
+    let html = '';
+    this.accessories.forEach(acc => {
+      html += `
+        <div class="relic-tag" title="${acc.name}">
+          <span>${acc.icon}</span>
+        </div>
+      `;
+    });
+    this.accessorySlots.innerHTML = html;
+  }
+
   addBallToDeck(typeId) {
     this.ballDeck.push(typeId);
     this.renderDeckSlots();
@@ -518,42 +588,83 @@ class Game {
     );
   }
 
-  // ウェーブのモンスターブロック生成
+  addAccessory(id, name, icon = '💍') {
+    this.accessories.push({ id, name, icon });
+    this.renderAccessorySlots();
+
+    if (id === 'RELIC_CROWN') {
+      this.goldMultiplier += 0.5;
+    }
+
+    window.particleSystem.addFloatingText(
+      this.canvas.width / 2,
+      this.canvas.height / 2,
+      `+ 遺物獲得: ${name}!`,
+      '#ffd000',
+      20
+    );
+  }
+
+  hasAccessory(id) {
+    return this.accessories.some(a => a.id === id);
+  }
+
+  // ウェーブのモンスター生成（多様なサイズバリエーション）
   spawnWave(waveNum) {
     this.bricks = [];
     const rows = Math.min(6, 3 + Math.floor(waveNum / 2));
     const cols = 9;
-    const brickWidth = (this.canvas.width - 60) / cols - 6;
-    const brickHeight = 24;
+    const standardWidth = (this.canvas.width - 60) / cols - 6;
     const startY = 40;
 
-    const baseHp = 40 + (waveNum - 1) * 25;
+    const baseHp = 35 + (waveNum - 1) * 20;
+    const normalSpeciesList = ['SLIME', 'BAT', 'GOLEM', 'EYE'];
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        // ランダム配置
         if (Math.random() < 0.85) {
-          const bx = 30 + c * (brickWidth + 6);
-          const by = startY + r * (brickHeight + 6);
+          const bx = 30 + c * (standardWidth + 6);
+          const by = startY + r * 30;
 
           let type = 'NORMAL';
-          let hp = baseHp + Math.floor(Math.random() * 20);
+          let species = normalSpeciesList[(r + c + waveNum) % normalSpeciesList.length];
+          let sizeCategory = 'NORMAL';
+          let bw = standardWidth;
+          let bh = 24;
 
-          // エリート / ボス判定
+          // ボス出現
           if (waveNum % 5 === 0 && r === 0 && (c === 3 || c === 5)) {
             type = 'BOSS';
-            hp = baseHp * 3.5;
+            species = 'DRAGON';
+            sizeCategory = 'GIANT';
+            bw = standardWidth * 1.5;
+            bh = 32;
           } else if (Math.random() < 0.15 + waveNum * 0.02) {
+            // エリート出現
             type = 'ELITE';
-            hp = baseHp * 1.8;
+            species = 'SKULL';
+            sizeCategory = 'LARGE';
+            bw = standardWidth * 1.2;
+            bh = 28;
+          } else {
+            // 通常敵のサイズ多様性（MINI / NORMAL / LARGE）
+            const sizeRand = Math.random();
+            if (sizeRand < 0.28) {
+              sizeCategory = 'MINI'; // 小型
+              bw = standardWidth * 0.75;
+              bh = 18;
+            } else if (sizeRand > 0.80) {
+              sizeCategory = 'LARGE'; // 大型ゴーレム/バット
+              bw = standardWidth * 1.15;
+              bh = 28;
+            }
           }
 
-          this.bricks.push(new MonsterBrick(bx, by, brickWidth, brickHeight, hp, type));
+          const brick = new MonsterBrick(bx, by, bw, bh, baseHp, type, species, sizeCategory);
+          this.bricks.push(brick);
         }
       }
     }
-
-    this.monsterAdvanceTimer = Math.max(250, 420 - waveNum * 15);
 
     window.particleSystem.addFloatingText(
       this.canvas.width / 2,
@@ -564,7 +675,6 @@ class Game {
     );
   }
 
-  // 自動リズミカル連射
   updateAutoShooter() {
     this.autoShootTimer++;
     if (this.autoShootTimer >= this.autoShootInterval) {
@@ -578,7 +688,6 @@ class Game {
     const chosenType = this.ballDeck[Math.floor(Math.random() * this.ballDeck.length)];
     const ball = new Ball(this.paddle.x + this.paddle.width / 2, this.paddle.y - 8, chosenType);
 
-    // やや扇状に射出
     const angleOffset = (Math.random() - 0.5) * 0.6;
     const vx = Math.sin(angleOffset) * ball.speed + this.paddle.vx * 0.2;
     const vy = -Math.cos(angleOffset) * ball.speed;
@@ -588,7 +697,6 @@ class Game {
     window.soundManager.ballHit();
   }
 
-  // Spaceキー：全ボール一斉バースト射出
   burstLaunch() {
     window.soundManager.burstLaunch();
     window.particleSystem.addShake(4);
@@ -603,7 +711,6 @@ class Game {
     });
   }
 
-  // EXP獲得 & レベルアップ判定
   gainExp(amount) {
     this.exp += amount;
     window.soundManager.gemCollect();
@@ -618,13 +725,19 @@ class Game {
     this.updateHUD();
   }
 
-  // レベルアップ3択モーダル表示
   triggerLevelUp() {
     this.state = 'LEVELUP';
     window.soundManager.levelUp();
 
-    // プールから重複なしで3枚ランダム抽出
-    const shuffled = [...UPGRADE_CARD_POOL].sort(() => 0.5 - Math.random());
+    // 既に所持しているユニーク遺物は除外して抽出
+    const availablePool = UPGRADE_CARD_POOL.filter(card => {
+      if (card.type === 'RELIC') {
+        return !this.hasAccessory(card.id);
+      }
+      return true;
+    });
+
+    const shuffled = [...availablePool].sort(() => 0.5 - Math.random());
     this.currentChoices = shuffled.slice(0, 3);
     this.selectedCardIndex = 0;
 
@@ -672,7 +785,6 @@ class Game {
     requestAnimationFrame((t) => this.gameLoop(t));
   }
 
-  // ボールとモンスターブロックの衝突処理
   checkBallMonsterCollisions(ball) {
     for (let i = 0; i < this.bricks.length; i++) {
       const brick = this.bricks[i];
@@ -684,17 +796,34 @@ class Game {
         ball.y + ball.radius >= brick.y &&
         ball.y - ball.radius <= brick.y + brick.height
       ) {
-        // ダメージ計算（クリティカル判定）
         const isCrit = Math.random() < this.critChance;
         const critMultiplier = isCrit ? 2.0 : 1.0;
         const damage = ball.config.baseDamage * this.damageMultiplier * critMultiplier;
 
         const isDead = brick.takeDamage(damage, isCrit);
 
-        // 属性特殊効果の発動
+        // クリティカル時の遺物効果（過負荷コイル）
+        if (isCrit && this.hasAccessory('RELIC_COIL')) {
+          window.soundManager.lightningShock();
+          this.bricks.forEach(other => {
+            if (!other.destroyed && other !== brick) {
+              const d = Math.hypot(brick.x - other.x, brick.y - other.y);
+              if (d < 120) {
+                other.takeDamage(18 * this.damageMultiplier, false);
+                window.particleSystem.addLightning(brick.x + brick.width/2, brick.y + brick.height/2, other.x + other.width/2, other.y + other.height/2, '#00f0ff');
+              }
+            }
+          });
+        }
+
+        // 業火のタリスマン効果
+        if (this.hasAccessory('RELIC_TALISMAN') && Math.random() < 0.20) {
+          brick.applyStatus('BURN', 150);
+          window.particleSystem.createExplosionParticles(brick.x + brick.width/2, brick.y + brick.height/2, '#ff5500', 8);
+        }
+
         this.triggerBallElementalEffect(ball, brick);
 
-        // 反射
         if (ball.typeId !== 'VOID') {
           const overlapLeft = (ball.x + ball.radius) - brick.x;
           const overlapRight = (brick.x + brick.width) - (ball.x - ball.radius);
@@ -708,7 +837,6 @@ class Game {
           else ball.vy = Math.abs(ball.vy);
         }
 
-        // 撃破時ドロップ
         if (isDead) {
           this.destroyMonster(brick);
         }
@@ -718,7 +846,6 @@ class Game {
     }
   }
 
-  // ボール属性エフェクト
   triggerBallElementalEffect(ball, hitBrick) {
     const typeId = ball.typeId;
 
@@ -768,7 +895,6 @@ class Game {
       window.soundManager.poison();
       hitBrick.applyStatus('POISON', 180);
     } else if (typeId === 'MULTI') {
-      // ミニボールを2つ分裂射出
       for (let m = 0; m < 2; m++) {
         const sub = new Ball(ball.x, ball.y, 'NORMAL', true);
         const ang = (Math.random() - 0.5) * 2;
@@ -778,7 +904,6 @@ class Game {
     }
   }
 
-  // モンスター撃破処理
   destroyMonster(brick) {
     brick.destroyed = true;
     this.score += Math.round(brick.maxHp * 2);
@@ -786,7 +911,14 @@ class Game {
     const gainedGold = Math.round(brick.goldReward * this.goldMultiplier);
     this.gold += gainedGold;
 
-    // EXPジェム生成
+    // 吸血の牙（吸血回復効果）
+    if (this.hasAccessory('RELIC_VAMPIRE') && Math.random() < 0.15) {
+      if (this.hp < this.maxHp) {
+        this.hp = Math.min(this.maxHp, this.hp + 1);
+        window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width/2, this.paddle.y - 15, '+1 HP', '#00ff66', 12);
+      }
+    }
+
     this.expGems.push(new ExpGem(brick.x + brick.width / 2, brick.y + brick.height / 2, brick.expReward));
 
     window.particleSystem.createExplosionParticles(
@@ -796,51 +928,49 @@ class Game {
     this.updateHUD();
   }
 
-  // モンスターの下降（進軍）
-  advanceMonsters() {
-    this.monsterAdvanceTimer--;
-    if (this.monsterAdvanceTimer <= 0) {
-      this.monsterAdvanceTimer = Math.max(200, 420 - this.wave * 12);
+  // モンスターの滑らかな降下更新 & 防衛ライン突破判定
+  updateMonsters() {
+    const chronoFactor = this.hasAccessory('RELIC_CHRONO') ? 0.75 : 1.0;
+    let breachedDamage = 0;
 
-      let breachedCount = 0;
-      this.bricks.forEach(brick => {
-        if (!brick.destroyed) {
-          // 凍結中は下降をキャンセル
-          if (brick.frozenTicks <= 0) {
-            brick.y += 24;
-          }
+    for (let i = 0; i < this.bricks.length; i++) {
+      const brick = this.bricks[i];
+      if (brick.destroyed) continue;
 
-          // 防衛ライン（パドル付近）への到達
-          if (brick.y + brick.height >= this.paddle.y) {
-            brick.destroyed = true;
-            breachedCount++;
-          }
+      brick.update(chronoFactor);
+
+      // パドル防衛ラインへの到達判定
+      if (brick.y + brick.height >= this.paddle.y) {
+        brick.destroyed = true;
+
+        let dmg = 15;
+        // イージス大盾で軽減
+        if (this.hasAccessory('RELIC_AEGIS')) {
+          dmg = Math.round(dmg * 0.6);
         }
-      });
+        breachedDamage += dmg;
+      }
+    }
 
-      // 拠点へのダメージ
-      if (breachedCount > 0) {
-        const dmg = breachedCount * 15;
-        this.hp -= dmg;
-        window.soundManager.paddleDamage();
-        window.particleSystem.addShake(12);
-        window.particleSystem.addFloatingText(
-          this.canvas.width / 2,
-          this.paddle.y - 20,
-          `-${dmg} BASE HP!`,
-          '#ff3344',
-          22
-        );
-        this.updateHUD();
+    if (breachedDamage > 0) {
+      this.hp -= breachedDamage;
+      window.soundManager.paddleDamage();
+      window.particleSystem.addShake(12);
+      window.particleSystem.addFloatingText(
+        this.canvas.width / 2,
+        this.paddle.y - 20,
+        `-${breachedDamage} BASE HP!`,
+        '#ff3344',
+        22
+      );
+      this.updateHUD();
 
-        if (this.hp <= 0) {
-          this.handleGameOver();
-        }
+      if (this.hp <= 0) {
+        this.handleGameOver();
       }
     }
   }
 
-  // ウェーブクリア判定
   checkWaveClear() {
     const aliveBricks = this.bricks.filter(b => !b.destroyed);
     if (aliveBricks.length === 0 && this.state === 'PLAYING') {
@@ -880,25 +1010,19 @@ class Game {
     this.hudScore.textContent = this.score.toString().padStart(6, '0');
     this.hudGold.textContent = `💰 ${this.gold}G`;
 
-    // EXPバー
     const expRatio = Math.min(1, Math.max(0, this.exp / this.expToNext));
     this.expBarFill.style.width = `${expRatio * 100}%`;
     this.expBarText.textContent = `EXP ${this.exp} / ${this.expToNext}`;
 
-    // HPバー
     const hpRatio = Math.min(1, Math.max(0, this.hp / this.maxHp));
     this.hpBarFill.style.width = `${hpRatio * 100}%`;
     this.hpBarText.textContent = `${Math.max(0, this.hp)} / ${this.maxHp}`;
   }
 
-  // メイン更新
   update() {
     this.paddle.update(this.keys, this.mouseX);
     this.updateAutoShooter();
-    this.advanceMonsters();
-
-    // モンスター状態更新
-    this.bricks.forEach(b => b.update());
+    this.updateMonsters();
 
     // ボール更新
     for (let i = this.balls.length - 1; i >= 0; i--) {
@@ -907,16 +1031,16 @@ class Game {
 
       this.checkBallMonsterCollisions(ball);
 
-      // 最下部落下
       if (ball.y - ball.radius > this.canvas.height + 20) {
         this.balls.splice(i, 1);
       }
     }
 
-    // EXPジェム更新
+    // EXPジェム更新（マグネット効果適用）
+    const magnetMultiplier = this.hasAccessory('RELIC_MAGNET') ? 2.0 : 1.0;
     for (let i = this.expGems.length - 1; i >= 0; i--) {
       const gem = this.expGems[i];
-      gem.update(this.paddle);
+      gem.update(this.paddle, magnetMultiplier);
       if (gem.collected) {
         this.gainExp(gem.expValue);
         this.expGems.splice(i, 1);
@@ -929,33 +1053,22 @@ class Game {
     window.particleSystem.update();
   }
 
-  // メイン描画
   draw() {
     const shake = window.particleSystem.getShakeOffset();
 
     this.ctx.save();
     this.ctx.translate(shake.x, shake.y);
 
-    // 背景
     this.ctx.fillStyle = '#060812';
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // グリッド線
     this.drawPitGrid();
 
-    // モンスターブロック描画
     this.bricks.forEach(b => b.draw(this.ctx));
-
-    // EXPジェム描画
     this.expGems.forEach(g => g.draw(this.ctx));
-
-    // ボール描画
     this.balls.forEach(b => b.draw(this.ctx));
-
-    // パドル描画
     this.paddle.draw(this.ctx);
 
-    // パーティクル＆エフェクト
     window.particleSystem.draw(this.ctx);
 
     this.ctx.restore();

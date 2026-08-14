@@ -236,51 +236,68 @@ body {
   border-color: var(--neon-gold);
 }
 
-/* Ball Deck Bar */
-.ball-deck-bar {
+/* Ball Deck & Accessory Container (Compact Icon Only) */
+.deck-accessory-container {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 800px;
-  padding: 4px 12px;
-  background: rgba(10, 12, 20, 0.7);
+  padding: 3px 10px;
+  background: rgba(10, 12, 20, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  font-size: 0.75rem;
+  border-radius: 6px;
+  min-height: 28px;
 }
 
-.deck-label {
-  font-family: var(--font-display);
-  font-size: 0.65rem;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-}
-
-.deck-slots {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.deck-ball-tag {
+.slots-group {
   display: flex;
   align-items: center;
-  gap: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  font-weight: 700;
-  box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+  gap: 6px;
+}
+
+.slots-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.15);
+  margin: 0 4px;
+}
+
+.deck-slots, .accessory-slots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.deck-ball-tag, .relic-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  line-height: 1;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.15s ease;
+  cursor: default;
+}
+
+.deck-ball-tag:hover, .relic-tag:hover {
+  transform: scale(1.15);
+}
+
+.relic-tag {
+  border-color: var(--neon-gold);
+  padding: 1px 5px;
 }
 
 .deck-ball-tag .count {
-  background: rgba(0, 0, 0, 0.4);
-  padding: 1px 5px;
-  border-radius: 8px;
+  margin-left: 3px;
+  font-family: var(--font-display);
   font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--neon-gold);
 }
 
 /* Canvas Area */

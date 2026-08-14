@@ -1,5 +1,5 @@
 /**
- * BALL x PIT - Game Entities
+ * ORB x PIT - Game Entities
  */
 
 // ボール属性定義
@@ -9,17 +9,17 @@ const BALL_TYPES = {
     name: 'アイアンボール',
     icon: '⚪',
     color: '#f8fafc',
-    baseDamage: 25,
+    baseDamage: 28,
     speed: 6.5,
     rarity: 'common',
-    desc: '標準的な高硬度ボール。バランスの良い打撃を与える。'
+    desc: '高硬度ボール。1回だけ画面最下部の枠で跳ね返る鉄壁バウンス能力を持つ！'
   },
   LIGHTNING: {
     id: 'LIGHTNING',
     name: 'ライトニングボール',
     icon: '⚡',
     color: '#00f0ff',
-    baseDamage: 20,
+    baseDamage: 22,
     speed: 7.2,
     chainCount: 3,
     rarity: 'rare',
@@ -30,7 +30,7 @@ const BALL_TYPES = {
     name: 'ファイアボール',
     icon: '🔥',
     color: '#ff5500',
-    baseDamage: 30,
+    baseDamage: 32,
     speed: 6.0,
     splashRadius: 55,
     rarity: 'rare',
@@ -41,7 +41,7 @@ const BALL_TYPES = {
     name: 'フロストボール',
     icon: '❄️',
     color: '#38bdf8',
-    baseDamage: 22,
+    baseDamage: 24,
     speed: 6.2,
     slowDuration: 180,
     rarity: 'rare',
@@ -52,7 +52,7 @@ const BALL_TYPES = {
     name: 'ポイズンボール',
     icon: '🧪',
     color: '#00ff66',
-    baseDamage: 18,
+    baseDamage: 20,
     speed: 6.0,
     poisonTicks: 6,
     rarity: 'rare',
@@ -63,9 +63,9 @@ const BALL_TYPES = {
     name: 'メガボムボール',
     icon: '💣',
     color: '#ff0055',
-    baseDamage: 50,
+    baseDamage: 55,
     speed: 5.5,
-    splashRadius: 90,
+    splashRadius: 95,
     rarity: 'epic',
     desc: '衝突時に巨大な大爆発を起こし、一帯のモンスターを吹き飛ばす。'
   },
@@ -74,7 +74,7 @@ const BALL_TYPES = {
     name: 'ヴォイドボール',
     icon: '🌀',
     color: '#c084fc',
-    baseDamage: 35,
+    baseDamage: 38,
     speed: 6.8,
     rarity: 'legendary',
     desc: '深淵の引力で貫通しながら周囲のブロックを引き裂く。'
@@ -84,7 +84,7 @@ const BALL_TYPES = {
     name: 'スプリットボール',
     icon: '🔮',
     color: '#ffe600',
-    baseDamage: 20,
+    baseDamage: 22,
     speed: 6.5,
     rarity: 'rare',
     desc: '衝突時に小さなサブボールを2つ分裂射出する。'
@@ -142,7 +142,6 @@ class Paddle {
     ctx.shadowBlur = 12;
     ctx.shadowColor = '#ffd000';
 
-    // パドル本体グラデーション
     const grad = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.height);
     grad.addColorStop(0, '#ffffff');
     grad.addColorStop(0.3, '#ffd000');
@@ -157,7 +156,7 @@ class Paddle {
     this.drawRoundedRect(ctx, this.x, this.y, this.width, this.height, 6);
     ctx.stroke();
 
-    // 中央の射出口コア（エネルギーチャージ表示）
+    // 中央コア
     ctx.fillStyle = '#00f0ff';
     ctx.shadowColor = '#00f0ff';
     ctx.shadowBlur = 8;
@@ -199,6 +198,9 @@ class Ball {
     this.trail = [];
     this.maxTrailLength = 6;
     this.destroyed = false;
+
+    // アイアンボール（NORMAL）専用：最下部1回反射能力
+    this.bottomBounces = (typeId === 'NORMAL' && !isSubBall) ? 1 : 0;
   }
 
   launch(vx, vy) {
@@ -240,6 +242,16 @@ class Ball {
       this.y = this.radius;
       this.vy = Math.abs(this.vy);
       window.soundManager.ballHit();
+    }
+
+    // アイアンボール専用：最下部1回反射（バウンス）
+    if (this.bottomBounces > 0 && this.y + this.radius >= canvasHeight - 2 && this.vy > 0) {
+      this.y = canvasHeight - this.radius - 3;
+      this.vy = -Math.abs(this.vy);
+      this.bottomBounces--;
+      window.soundManager.ballHit();
+      window.particleSystem.createShockwave(this.x, canvasHeight - 5, '#ffffff', 45);
+      window.particleSystem.addFloatingText(this.x, canvasHeight - 25, '⚪ IRON BOUNCE!', '#ffffff', 13);
     }
 
     // パドルとの反射判定
@@ -299,24 +311,66 @@ class Ball {
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
+    // アイアンボールがバウンス保持中の場合、外側に白いシールドリングを表示
+    if (this.bottomBounces > 0) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius + 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 }
 
 // モンスターブロック（敵）
 class MonsterBrick {
-  constructor(x, y, width, height, maxHp = 50, type = 'NORMAL') {
+  constructor(x, y, width, height, maxHp = 50, type = 'NORMAL', species = 'SLIME', sizeCategory = 'NORMAL') {
     this.x = x;
+    this.baseY = y;
     this.y = y;
     this.width = width;
     this.height = height;
-    this.maxHp = maxHp;
-    this.hp = maxHp;
+    this.sizeCategory = sizeCategory; // 'MINI' | 'NORMAL' | 'LARGE' | 'GIANT'
     this.type = type; // 'NORMAL' | 'ELITE' | 'BOSS'
-    this.color = type === 'BOSS' ? '#ff0055' : (type === 'ELITE' ? '#c084fc' : '#38bdf8');
-    this.expReward = type === 'BOSS' ? 150 : (type === 'ELITE' ? 50 : 15);
-    this.goldReward = type === 'BOSS' ? 25 : (type === 'ELITE' ? 8 : 2);
+    this.species = species; // 'SLIME' | 'BAT' | 'GOLEM' | 'EYE' | 'SKULL' | 'DRAGON'
+    
+    // サイズによるステータス倍率
+    let sizeMultiplier = 1.0;
+    if (sizeCategory === 'MINI') sizeMultiplier = 0.65;
+    else if (sizeCategory === 'LARGE') sizeMultiplier = 1.6;
+    else if (sizeCategory === 'GIANT') sizeMultiplier = 2.8;
+
+    this.maxHp = Math.round(maxHp * sizeMultiplier);
+    this.hp = this.maxHp;
+
+    // 種族に応じたテーマカラー
+    if (type === 'BOSS') {
+      this.color = '#ff0055';
+    } else if (type === 'ELITE') {
+      this.color = '#c084fc';
+    } else {
+      if (species === 'SLIME') this.color = '#00ff88';
+      else if (species === 'BAT') this.color = '#a855f7';
+      else if (species === 'GOLEM') this.color = '#38bdf8';
+      else if (species === 'EYE') this.color = '#f59e0b';
+      else this.color = '#00f0ff';
+    }
+
+    const baseExp = type === 'BOSS' ? 150 : (type === 'ELITE' ? 50 : (sizeCategory === 'MINI' ? 10 : (sizeCategory === 'LARGE' ? 25 : 15)));
+    const baseGold = type === 'BOSS' ? 25 : (type === 'ELITE' ? 8 : (sizeCategory === 'LARGE' ? 4 : 2));
+    this.expReward = baseExp;
+    this.goldReward = baseGold;
     this.destroyed = false;
+
+    // 滑らかな下降速度（小型はやや速く、大型は重々しく）
+    const speedByScale = sizeCategory === 'MINI' ? 0.10 : (sizeCategory === 'LARGE' ? 0.065 : (sizeCategory === 'GIANT' ? 0.05 : 0.08));
+    this.descendSpeed = speedByScale;
+
+    // アニメーション用変数
+    this.animTime = Math.random() * 100;
+    this.floatOffset = Math.random() * Math.PI * 2;
 
     // 状態異常
     this.burnTicks = 0;
@@ -339,7 +393,7 @@ class MonsterBrick {
     if (this.hp <= 0) {
       this.hp = 0;
       this.destroyed = true;
-      return true; // 撃破
+      return true;
     }
     return false;
   }
@@ -354,8 +408,19 @@ class MonsterBrick {
     }
   }
 
-  update() {
+  update(chronoSlowFactor = 1.0) {
     if (this.hitFlash > 0) this.hitFlash--;
+
+    this.animTime += 0.08;
+    this.floatOffset += 0.04;
+
+    // スムーズなゆっくり降下
+    let currentSpeed = this.descendSpeed * chronoSlowFactor;
+    if (this.frozenTicks > 0) {
+      currentSpeed *= 0.2;
+      this.frozenTicks--;
+    }
+    this.y += currentSpeed;
 
     // 炎上ドットダメージ
     if (this.burnTicks > 0) {
@@ -378,11 +443,6 @@ class MonsterBrick {
         this.takeDamage(6, false);
       }
     }
-
-    // 凍結
-    if (this.frozenTicks > 0) {
-      this.frozenTicks--;
-    }
   }
 
   draw(ctx) {
@@ -400,47 +460,231 @@ class MonsterBrick {
       renderColor = '#fb923c';
     }
 
-    // モンスターブロック本体
+    const drawY = this.y + Math.sin(this.floatOffset) * 1.5;
+    const cx = this.x + this.width / 2;
+    const cy = drawY + this.height / 2;
+
     ctx.shadowBlur = 8;
     ctx.shadowColor = renderColor;
     ctx.fillStyle = renderColor;
-
-    const r = 4;
-    ctx.beginPath();
-    ctx.moveTo(this.x + r, this.y);
-    ctx.lineTo(this.x + this.width - r, this.y);
-    ctx.quadraticCurveTo(this.x + this.width, this.y, this.x + this.width, this.y + r);
-    ctx.lineTo(this.x + this.width, this.y + this.height - r);
-    ctx.quadraticCurveTo(this.x + this.width, this.y + this.height, this.x + this.width - r, this.y + this.height);
-    ctx.lineTo(this.x + r, this.y + this.height);
-    ctx.quadraticCurveTo(this.x, this.y + this.height, this.x, this.y + this.height - r);
-    ctx.lineTo(this.x, this.y + r);
-    ctx.quadraticCurveTo(this.x, this.y, this.x + r, this.y);
-    ctx.closePath();
-    ctx.fill();
-
-    // 枠線
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.lineWidth = 1.2;
 
-    // モンスターの目（生き物感の演出）
-    const eyeSize = this.type === 'BOSS' ? 4 : 2.5;
-    const eyeY = this.y + this.height / 2;
-    ctx.fillStyle = '#000000';
-    ctx.beginPath();
-    ctx.arc(this.x + this.width * 0.35, eyeY, eyeSize, 0, Math.PI * 2);
-    ctx.arc(this.x + this.width * 0.65, eyeY, eyeSize, 0, Math.PI * 2);
-    ctx.fill();
+    if (this.type === 'BOSS') {
+      // 👑 ドラゴン/ボス形状
+      this.drawBossDragon(ctx, cx, drawY, renderColor);
+    } else if (this.type === 'ELITE' || this.species === 'SKULL') {
+      // 💀 エリート・スカル/デーモン形状
+      this.drawSkullDemon(ctx, cx, drawY, renderColor);
+    } else if (this.species === 'BAT') {
+      // 🦇 コウモリ・ウィング形状
+      this.drawBatFlyer(ctx, cx, drawY, renderColor);
+    } else if (this.species === 'GOLEM') {
+      // 💎 クリスタル・ゴーレム形状
+      this.drawCrystalGolem(ctx, cx, drawY, renderColor);
+    } else if (this.species === 'EYE') {
+      // 👁️ ビホルダー・単眼形状
+      this.drawBeholderEye(ctx, cx, drawY, renderColor);
+    } else {
+      // 👾 スライム・ジェリー形状
+      this.drawSlimeJelly(ctx, cx, drawY, renderColor);
+    }
 
     // HPゲージ（頭上）
     const hpRatio = Math.max(0, this.hp / this.maxHp);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-    ctx.fillRect(this.x, this.y + this.height - 4, this.width, 3);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(this.x, drawY + this.height - 3, this.width, 3);
     ctx.fillStyle = hpRatio > 0.5 ? '#00ff66' : (hpRatio > 0.2 ? '#ffe600' : '#ff3344');
-    ctx.fillRect(this.x, this.y + this.height - 4, this.width * hpRatio, 3);
+    ctx.fillRect(this.x, drawY + this.height - 3, this.width * hpRatio, 3);
 
     ctx.restore();
+  }
+
+  // 1. スライム・ジェリー型
+  drawSlimeJelly(ctx, cx, drawY, color) {
+    const squish = Math.sin(this.animTime * 2) * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(this.x + 4, drawY + this.height);
+    ctx.quadraticCurveTo(this.x, drawY + 4 + squish, cx, drawY - squish);
+    ctx.quadraticCurveTo(this.x + this.width, drawY + 4 + squish, this.x + this.width - 4, drawY + this.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 大きなつぶらな瞳
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(cx - 7, drawY + this.height * 0.45, 3, 0, Math.PI * 2);
+    ctx.arc(cx + 7, drawY + this.height * 0.45, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(cx - 8, drawY + this.height * 0.4, 1.2, 0, Math.PI * 2);
+    ctx.arc(cx + 6, drawY + this.height * 0.4, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2. コウモリ・ウィング型
+  drawBatFlyer(ctx, cx, drawY, color) {
+    const wingFlap = Math.sin(this.animTime * 4) * 4;
+    // 翼（左右）
+    ctx.beginPath();
+    ctx.moveTo(this.x, drawY + 8 + wingFlap);
+    ctx.lineTo(this.x + 8, drawY + 2);
+    ctx.lineTo(cx, drawY + 6);
+    ctx.lineTo(this.x + this.width - 8, drawY + 2);
+    ctx.lineTo(this.x + this.width, drawY + 8 + wingFlap);
+    ctx.lineTo(cx, drawY + this.height - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 尖った耳
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, drawY + 4);
+    ctx.lineTo(cx - 12, drawY - 3);
+    ctx.lineTo(cx - 4, drawY + 2);
+    ctx.moveTo(cx + 8, drawY + 4);
+    ctx.lineTo(cx + 12, drawY - 3);
+    ctx.lineTo(cx + 4, drawY + 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 光る赤い目
+    ctx.fillStyle = '#ff0033';
+    ctx.beginPath();
+    ctx.arc(cx - 5, drawY + this.height * 0.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 5, drawY + this.height * 0.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. クリスタル・ゴーレム型
+  drawCrystalGolem(ctx, cx, drawY, color) {
+    ctx.beginPath();
+    ctx.moveTo(this.x + 8, drawY);
+    ctx.lineTo(this.x + this.width - 8, drawY);
+    ctx.lineTo(this.x + this.width, drawY + this.height * 0.6);
+    ctx.lineTo(cx, drawY + this.height);
+    ctx.lineTo(this.x, drawY + this.height * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 中央のクリスタルライン
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.beginPath();
+    ctx.moveTo(cx, drawY + 2);
+    ctx.lineTo(cx, drawY + this.height - 4);
+    ctx.stroke();
+
+    // 四角いコアアイ
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(cx - 6, drawY + this.height * 0.35, 4, 4);
+    ctx.fillRect(cx + 2, drawY + this.height * 0.35, 4, 4);
+  }
+
+  // 4. ビホルダー・単眼型
+  drawBeholderEye(ctx, cx, drawY, color) {
+    const r = Math.min(this.width, this.height) / 2 - 2;
+    // トゲ触手
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+      const tx = cx + Math.cos(a + this.animTime) * (r + 4);
+      const ty = (drawY + this.height / 2) + Math.sin(a + this.animTime) * (r + 4);
+      ctx.beginPath();
+      ctx.arc(tx, ty, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 本体球体
+    ctx.beginPath();
+    ctx.arc(cx, drawY + this.height / 2, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 巨大な単眼
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, drawY + this.height / 2, r * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ギョロギョロ動く瞳
+    const lookOffset = Math.sin(this.animTime * 1.5) * 2;
+    ctx.fillStyle = '#990000';
+    ctx.beginPath();
+    ctx.arc(cx + lookOffset, drawY + this.height / 2, r * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(cx + lookOffset, drawY + this.height / 2, r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. エリート・スカル型
+  drawSkullDemon(ctx, cx, drawY, color) {
+    // 悪魔の角（ホーン）
+    ctx.beginPath();
+    ctx.moveTo(this.x + 4, drawY + 6);
+    ctx.quadraticCurveTo(this.x - 4, drawY - 6, this.x + 8, drawY - 4);
+    ctx.moveTo(this.x + this.width - 4, drawY + 6);
+    ctx.quadraticCurveTo(this.x + this.width + 4, drawY - 6, this.x + this.width - 8, drawY - 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // ドクロ頭部
+    ctx.beginPath();
+    ctx.roundRect(this.x + 2, drawY, this.width - 4, this.height, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // 邪悪な目
+    ctx.fillStyle = '#ff0055';
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, drawY + 6);
+    ctx.lineTo(cx - 3, drawY + 9);
+    ctx.lineTo(cx - 7, drawY + 13);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 9, drawY + 6);
+    ctx.lineTo(cx + 3, drawY + 9);
+    ctx.lineTo(cx + 7, drawY + 13);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 6. ボス・ドラゴン型
+  drawBossDragon(ctx, cx, drawY, color) {
+    // 巨大な王冠 / 龍の角
+    ctx.fillStyle = '#ffd000';
+    ctx.beginPath();
+    ctx.moveTo(this.x + 2, drawY + 4);
+    ctx.lineTo(this.x - 6, drawY - 8);
+    ctx.lineTo(cx - 10, drawY - 2);
+    ctx.lineTo(cx, drawY - 10);
+    ctx.lineTo(cx + 10, drawY - 2);
+    ctx.lineTo(this.x + this.width + 6, drawY - 8);
+    ctx.lineTo(this.x + this.width - 2, drawY + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 装甲本体
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(this.x, drawY, this.width, this.height, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // 脈動するドラゴンの目
+    ctx.fillStyle = '#ffe600';
+    ctx.beginPath();
+    ctx.ellipse(cx - 12, drawY + this.height * 0.5, 4, 3, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(cx + 12, drawY + this.height * 0.5, 4, 3, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(cx - 13, drawY + this.height * 0.4, 2, 5);
+    ctx.fillRect(cx + 11, drawY + this.height * 0.4, 2, 5);
   }
 }
 
@@ -458,27 +702,27 @@ class ExpGem {
     this.collected = false;
   }
 
-  update(paddle) {
+  update(paddle, magnetMultiplier = 1.0) {
     const targetX = paddle.x + paddle.width / 2;
     const targetY = paddle.y + paddle.height / 2;
     const dx = targetX - this.x;
     const dy = targetY - this.y;
     const dist = Math.hypot(dx, dy);
 
-    // 磁石のようにパドルへ加速吸引
-    if (dist < 260 || this.magnet) {
+    const attractRange = 260 * magnetMultiplier;
+
+    if (dist < attractRange || this.magnet) {
       this.magnet = true;
-      const speed = Math.min(12, 200 / (dist + 10) + 4);
-      this.vx += (dx / dist) * speed * 0.15;
-      this.vy += (dy / dist) * speed * 0.15;
+      const speed = Math.min(14, (200 * magnetMultiplier) / (dist + 10) + 4);
+      this.vx += (dx / dist) * speed * 0.18;
+      this.vy += (dy / dist) * speed * 0.18;
     } else {
-      this.vy += 0.06; // 緩やかな重力
+      this.vy += 0.06;
     }
 
     this.x += this.vx;
     this.y += this.vy;
 
-    // パドルに到達
     if (dist < paddle.width / 2 + 10 && this.y >= paddle.y - 10 && this.y <= paddle.y + paddle.height + 10) {
       this.collected = true;
     }
