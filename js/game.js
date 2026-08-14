@@ -2,7 +2,7 @@
  * ORB x PIT - Main Rogue-lite Game Engine
  */
 
-// ボール定義（Lv1〜Lv3の強化仕様）
+/// ボール定義（最大Lv.10の強化仕様・マイルド成長設計）
 const BALL_DEFINITIONS = {
   NORMAL: {
     id: 'NORMAL',
@@ -10,7 +10,14 @@ const BALL_DEFINITIONS = {
     icon: '⚪',
     color: '#f8fafc',
     rarity: 'common',
-    desc: (lvl) => lvl === 1 ? '最下部で1回跳ね返る鉄壁バウンス。' : (lvl === 2 ? '最下部で2回跳ね返るように強化！' : '【MAX】最下部で無限バウンス＋基本攻撃力1.5倍！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '最下部で1回跳ね返る鉄壁バウンス。';
+      if (lvl === 10) return '【★Lv.10 MAX】最下部で無限バウンス＋全攻撃力+50%！';
+      const bounces = lvl >= 7 ? 3 : (lvl >= 4 ? 2 : 1);
+      const dmgBonus = (lvl - 1) * 6;
+      return `最下部バウンス${bounces}回 / ボール基礎威力 +${dmgBonus}%`;
+    }
   },
   LIGHTNING: {
     id: 'LIGHTNING',
@@ -18,7 +25,14 @@ const BALL_DEFINITIONS = {
     icon: '⚡',
     color: '#00f0ff',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '衝突時に周囲3体に電撃連鎖。' : (lvl === 2 ? '連鎖数が5体に増加！' : '【MAX】連鎖数7体＋電撃ダメージ2倍！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '衝突時に周囲2体に電撃連鎖。';
+      if (lvl === 10) return '【★Lv.10 MAX】電撃連鎖5体＋連鎖電撃ダメージ+80%！';
+      const chains = lvl >= 8 ? 5 : (lvl >= 5 ? 4 : (lvl >= 2 ? 3 : 2));
+      const dmgBonus = (lvl - 1) * 7;
+      return `周囲${chains}体に電撃連鎖 / 電撃ダメージ +${dmgBonus}%`;
+    }
   },
   FIRE: {
     id: 'FIRE',
@@ -26,7 +40,14 @@ const BALL_DEFINITIONS = {
     icon: '🔥',
     color: '#ff5500',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '着弾時に小爆発＆炎上ドット付与。' : (lvl === 2 ? '爆破範囲+40%＆炎上ダメージ強化！' : '【MAX】巨大爆破＆炎上持続2倍！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '着弾時に小爆発＆炎上ドット付与。';
+      if (lvl === 10) return '【★Lv.10 MAX】超広域爆発＋炎上ドット威力2倍！';
+      const radiusBonus = (lvl - 1) * 5;
+      const burnBonus = (lvl - 1) * 8;
+      return `爆破半径 +${radiusBonus}% / 炎上ドットダメージ +${burnBonus}%`;
+    }
   },
   ICE: {
     id: 'ICE',
@@ -34,7 +55,13 @@ const BALL_DEFINITIONS = {
     icon: '❄️',
     color: '#38bdf8',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '敵モンスターを凍結させ前進を足止め。' : (lvl === 2 ? '凍結時間が+50%延長！' : '【MAX】凍結中の敵へのダメージ+35%！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '敵モンスターを凍結させ前進を足止め。';
+      if (lvl === 10) return '【★Lv.10 MAX】凍結時間+60%＋凍結敵へのダメージ+40%！';
+      const freezeBonus = (lvl - 1) * 6;
+      return `敵の凍結時間 +${freezeBonus}% / 凍結敵への威力UP`;
+    }
   },
   POISON: {
     id: 'POISON',
@@ -42,7 +69,13 @@ const BALL_DEFINITIONS = {
     icon: '🧪',
     color: '#00ff66',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '猛毒を撒き散らし持続ダメージ。' : (lvl === 2 ? '毒ドットの発生速度が2倍！' : '【MAX】撃破時に周囲の敵へ毒を感染拡散！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '猛毒を撒き散らし持続ダメージ。';
+      if (lvl === 10) return '【★Lv.10 MAX】撃破時に周囲へ毒感染拡散＋毒威力2倍！';
+      const poisonBonus = (lvl - 1) * 7;
+      return `毒ドット持続威力 +${poisonBonus}% (Lv.10で感染拡散)`;
+    }
   },
   BOMB: {
     id: 'BOMB',
@@ -50,7 +83,14 @@ const BALL_DEFINITIONS = {
     icon: '💣',
     color: '#ff0055',
     rarity: 'epic',
-    desc: (lvl) => lvl === 1 ? '巨大爆破で広範囲を一撃粉砕。' : (lvl === 2 ? '爆破半径が1.5倍に超拡大！' : '【MAX】核爆発級の超巨大メガクラッシュ！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '巨大爆破で広範囲を一撃粉砕。';
+      if (lvl === 10) return '【★Lv.10 MAX】画面広域の核爆発級メガクラッシュ！';
+      const bombRadius = (lvl - 1) * 5;
+      const bombDmg = (lvl - 1) * 8;
+      return `メガ爆破半径 +${bombRadius}% / 爆破ダメージ +${bombDmg}%`;
+    }
   },
   VOID: {
     id: 'VOID',
@@ -58,7 +98,13 @@ const BALL_DEFINITIONS = {
     icon: '🌀',
     color: '#c084fc',
     rarity: 'legendary',
-    desc: (lvl) => lvl === 1 ? '深淵の力で敵を引き裂き貫通。' : (lvl === 2 ? '通過時に周囲の敵を激しく引き寄せる！' : '【MAX】ブラックホールで敵を一箇所に集約！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '深淵の力で敵を引き裂き貫通。';
+      if (lvl === 10) return '【★Lv.10 MAX】超強力ブラックホール吸引＋貫通威力+60%！';
+      const pullBonus = (lvl - 1) * 6;
+      return `敵の引力吸引力 +${pullBonus}% / 貫通ダメージ上昇`;
+    }
   },
   MULTI: {
     id: 'MULTI',
@@ -66,53 +112,85 @@ const BALL_DEFINITIONS = {
     icon: '🔮',
     color: '#ffe600',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '衝突時に子弾を2発分裂射出。' : (lvl === 2 ? '分裂数が3発に増加！' : '【MAX】分裂数4発＋子弾も敵を貫通！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 1) return '衝突時に子弾を1発分裂射出。';
+      if (lvl === 10) return '【★Lv.10 MAX】分裂数4発＋子弾も敵を完全貫通！';
+      const splits = lvl >= 8 ? 4 : (lvl >= 5 ? 3 : (lvl >= 2 ? 2 : 1));
+      return `衝突時に子弾を ${splits} 発分裂射出`;
+    }
   }
 };
 
-// 遺物・レリック定義（Lv1〜Lv3の強化仕様）
+// 遺物・レリック定義（最大Lv.10の強化仕様・マイルド成長設計）
 const RELIC_DEFINITIONS = {
   RELIC_MAGNET: {
     id: 'RELIC_MAGNET',
     name: 'マグネットリング',
     icon: '🧲',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? 'EXPジェムの吸引範囲と速度が2倍！' : (lvl === 2 ? '吸引範囲が3.5倍に拡大！' : '【MAX】全画面のジェムを瞬時に吸い寄せる！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      if (lvl === 10) return '【★Lv.10 MAX】全画面のジェムを瞬時に吸い寄せる！(吸引5.0倍)';
+      const magMult = (1.0 + lvl * 0.4).toFixed(1);
+      return `EXPジェムの吸引範囲と速度が ${magMult} 倍に強化！`;
+    }
   },
   RELIC_VAMPIRE: {
     id: 'RELIC_VAMPIRE',
     name: '吸血の牙',
     icon: '🩸',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '敵撃破時に15%の確率で拠点HP+1回復。' : (lvl === 2 ? '発動確率が25%に上昇！' : '【MAX】発動確率35%＋1回でHP+2回復！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      const chance = Math.round((0.05 + lvl * 0.03) * 100);
+      const amt = lvl >= 8 ? 2 : 1;
+      return `敵撃破時に ${chance}% の確率で拠点HP+${amt} 回復。`;
+    }
   },
   RELIC_AEGIS: {
     id: 'RELIC_AEGIS',
     name: 'イージスの大盾',
     icon: '🛡️',
     rarity: 'epic',
-    desc: (lvl) => lvl === 1 ? '防衛ライン突破時の被ダメージ40%カット。' : (lvl === 2 ? '被ダメージを60%カットに強化！' : '【MAX】被ダメ75%カット＋到達敵を即座に吹き飛ばす！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      const cut = Math.round(lvl * 6);
+      return `防衛ライン突破時の被ダメージを ${cut}% カット！`;
+    }
   },
   RELIC_CHRONO: {
     id: 'RELIC_CHRONO',
     name: '時の砂時計',
     icon: '⌛',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '敵全体の降下速度が常時25%遅延。' : (lvl === 2 ? '降下遅延が40%に強化！' : '【MAX】降下遅延55%＋敵の攻撃頻度低下！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      const slow = Math.round(lvl * 4.5);
+      return `敵全体の降下速度が常時 ${slow}% 遅延する。`;
+    }
   },
   RELIC_CROWN: {
     id: 'RELIC_CROWN',
     name: '黄金の王冠',
     icon: '👑',
     rarity: 'rare',
-    desc: (lvl) => lvl === 1 ? '撃破＆クリア時の獲得GOLDが+50%。' : (lvl === 2 ? '獲得GOLDが+100%（2倍）！' : '【MAX】獲得GOLDが+150%（2.5倍）！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      const gold = Math.round(lvl * 12);
+      return `敵撃破＆クリア時の獲得GOLDが +${gold}% 増加！`;
+    }
   },
   RELIC_TALISMAN: {
     id: 'RELIC_TALISMAN',
     name: '業火のタリスマン',
     icon: '🔥',
     rarity: 'epic',
-    desc: (lvl) => lvl === 1 ? '全ボール衝突時に20%で炎上爆破。' : (lvl === 2 ? '発動確率が35%に上昇！' : '【MAX】発動確率50%＋全画面の炎上敵に誘爆！')
+    maxLevel: 10,
+    desc: (lvl) => {
+      const chance = Math.round((0.08 + lvl * 0.04) * 100);
+      return `全ボール衝突時に ${chance}% の確率で追加炎上爆発！`;
+    }
   }
 };
 
@@ -575,7 +653,7 @@ class Game {
     this.gold = 0;
     this.level = 1;
     this.exp = 0;
-    this.expToNext = 50;
+    this.expToNext = 120; // 序盤の育成をじっくり楽しめるよう適正化
 
     this.totalKills = 0;
     this.killsSinceLastBoss = 0;
@@ -650,7 +728,7 @@ class Game {
     for (const [id, count] of Object.entries(counts)) {
       const cfg = BALL_DEFINITIONS[id] || BALL_DEFINITIONS.NORMAL;
       const lvl = this.ballLevels[id] || 1;
-      const lvlStr = lvl >= 3 ? 'MAX' : `Lv.${lvl}`;
+      const lvlStr = lvl >= 10 ? '★MAX' : `Lv.${lvl}`;
       html += `
         <div class="deck-ball-tag" style="border-color:${cfg.color}; color:${cfg.color}" title="${cfg.name} (${lvlStr})">
           <span>${cfg.icon}</span>
@@ -668,7 +746,7 @@ class Game {
     for (const [id, lvl] of Object.entries(this.relicLevels)) {
       if (lvl > 0) {
         const def = RELIC_DEFINITIONS[id];
-        const lvlStr = lvl >= 3 ? 'MAX' : `Lv.${lvl}`;
+        const lvlStr = lvl >= 10 ? '★MAX' : `Lv.${lvl}`;
         html += `
           <div class="relic-tag" title="${def.name} (${lvlStr})">
             <span>${def.icon}</span>
@@ -685,15 +763,16 @@ class Game {
     if (curLvl === 0) {
       this.ballLevels[typeId] = 1;
       this.ballDeck.push(typeId);
-    } else if (curLvl < 3) {
+    } else if (curLvl < 10) {
       this.ballLevels[typeId] = curLvl + 1;
     }
     this.renderDeckSlots();
     const newLvl = this.ballLevels[typeId];
+    const lvlText = newLvl >= 10 ? '★Lv.10 MAX' : `Lv.${newLvl}`;
     window.particleSystem.addFloatingText(
       this.canvas.width / 2,
       this.canvas.height / 2,
-      `+ ${BALL_DEFINITIONS[typeId].name} Lv.${newLvl}!`,
+      `+ ${BALL_DEFINITIONS[typeId].name} ${lvlText}!`,
       BALL_DEFINITIONS[typeId].color,
       22
     );
@@ -701,15 +780,16 @@ class Game {
 
   upgradeRelic(id) {
     const curLvl = this.relicLevels[id] || 0;
-    this.relicLevels[id] = Math.min(3, curLvl + 1);
+    this.relicLevels[id] = Math.min(10, curLvl + 1);
     this.renderAccessorySlots();
 
     const def = RELIC_DEFINITIONS[id];
     const newLvl = this.relicLevels[id];
+    const lvlText = newLvl >= 10 ? '★Lv.10 MAX' : `Lv.${newLvl}`;
     window.particleSystem.addFloatingText(
       this.canvas.width / 2,
       this.canvas.height / 2,
-      `+ 遺物強化: ${def.name} Lv.${newLvl}!`,
+      `+ 遺物強化: ${def.name} ${lvlText}!`,
       '#ffd000',
       22
     );
@@ -875,30 +955,31 @@ class Game {
     while (this.exp >= this.expToNext) {
       this.exp -= this.expToNext;
       this.level++;
-      this.expToNext = Math.floor(this.expToNext * 1.35 + 20);
+      this.expToNext = Math.floor(this.expToNext * 1.25 + 35);
       this.triggerLevelUp();
     }
 
     this.updateHUD();
   }
 
-  // レベルアップ3択カード生成（レベルシステム対応）
+  // レベルアップ3択カード生成（最大Lv.10対応）
   triggerLevelUp() {
     this.state = 'LEVELUP';
     window.soundManager.levelUp();
 
     const candidateCards = [];
 
-    // 1. ボール候補
+    // 1. ボール候補 (Lv.10まで)
     Object.keys(BALL_DEFINITIONS).forEach(id => {
       const curLvl = this.ballLevels[id] || 0;
-      if (curLvl < 3) {
+      if (curLvl < 10) {
         const nextLvl = curLvl + 1;
         const def = BALL_DEFINITIONS[id];
+        const lvlBadge = curLvl === 0 ? '新規獲得 [Lv.1]' : (nextLvl === 10 ? '[★Lv.10 MAX]' : `[Lv.${curLvl} → Lv.${nextLvl}]`);
         candidateCards.push({
           id: `BALL_${id}`,
           type: 'BALL',
-          title: `${def.icon} ${def.name} ${curLvl === 0 ? '新規獲得' : `[Lv.${nextLvl}]`}`,
+          title: `${def.icon} ${def.name} ${lvlBadge}`,
           icon: def.icon,
           rarity: def.rarity,
           desc: def.desc(nextLvl),
@@ -907,16 +988,17 @@ class Game {
       }
     });
 
-    // 2. 遺物・レリック候補
+    // 2. 遺物・レリック候補 (Lv.10まで)
     Object.keys(RELIC_DEFINITIONS).forEach(id => {
       const curLvl = this.relicLevels[id] || 0;
-      if (curLvl < 3) {
+      if (curLvl < 10) {
         const nextLvl = curLvl + 1;
         const def = RELIC_DEFINITIONS[id];
+        const lvlBadge = curLvl === 0 ? '新規獲得 [Lv.1]' : (nextLvl === 10 ? '[★Lv.10 MAX]' : `[Lv.${curLvl} → Lv.${nextLvl}]`);
         candidateCards.push({
           id: `RELIC_${id}`,
           type: 'RELIC',
-          title: `${def.icon} ${def.name} ${curLvl === 0 ? '新規獲得' : `[Lv.${nextLvl}]`}`,
+          title: `${def.icon} ${def.name} ${lvlBadge}`,
           icon: def.icon,
           rarity: def.rarity,
           desc: def.desc(nextLvl),
@@ -1043,15 +1125,15 @@ class Game {
 
     if (typeId === 'LIGHTNING') {
       window.soundManager.lightningShock();
-      let chains = lvl === 1 ? 3 : (lvl === 2 ? 5 : 7);
+      let chains = lvl >= 8 ? 5 : (lvl >= 5 ? 4 : (lvl >= 2 ? 3 : 2));
       let lastX = hitBrick.x + hitBrick.width / 2;
       let lastY = hitBrick.y + hitBrick.height / 2;
-      const dmgMult = lvl >= 3 ? 1.6 : 0.8;
+      const dmgMult = 0.7 + lvl * 0.08;
 
       this.bricks.forEach(other => {
         if (!other.destroyed && other !== hitBrick && chains > 0) {
           const dist = Math.hypot(lastX - (other.x + other.width / 2), lastY - (other.y + other.height / 2));
-          if (dist < 150) {
+          if (dist < 140) {
             chains--;
             const chainDmg = ball.config.baseDamage * dmgMult * this.damageMultiplier;
             const isDead = other.takeDamage(chainDmg, false);
@@ -1062,33 +1144,33 @@ class Game {
       });
     } else if (typeId === 'FIRE' || typeId === 'BOMB') {
       window.soundManager.explosion();
-      let radius = typeId === 'BOMB' ? (lvl === 1 ? 95 : (lvl === 2 ? 140 : 180)) : (lvl === 1 ? 55 : (lvl === 2 ? 80 : 110));
+      let radius = typeId === 'BOMB' ? (80 + lvl * 6) : (45 + lvl * 4);
       const bx = hitBrick.x + hitBrick.width / 2;
       const by = hitBrick.y + hitBrick.height / 2;
 
       window.particleSystem.createShockwave(bx, by, ball.config.color, radius);
       window.particleSystem.createExplosionParticles(bx, by, ball.config.color, 16);
-      window.particleSystem.addShake(typeId === 'BOMB' ? 9 : 4);
+      window.particleSystem.addShake(typeId === 'BOMB' ? 8 : 4);
 
       this.bricks.forEach(other => {
         if (!other.destroyed) {
           const dist = Math.hypot(bx - (other.x + other.width / 2), by - (other.y + other.height / 2));
           if (dist <= radius) {
-            const splashDmg = ball.config.baseDamage * (lvl >= 3 ? 1.0 : 0.7) * this.damageMultiplier;
+            const splashDmg = ball.config.baseDamage * (0.6 + lvl * 0.05) * this.damageMultiplier;
             const isDead = other.takeDamage(splashDmg, false);
-            other.applyStatus('BURN', lvl >= 3 ? 240 : 150);
+            other.applyStatus('BURN', 120 + lvl * 15);
             if (isDead) this.destroyMonster(other);
           }
         }
       });
     } else if (typeId === 'ICE') {
       window.soundManager.freeze();
-      hitBrick.applyStatus('FREEZE', lvl === 1 ? 240 : (lvl === 2 ? 360 : 480));
+      hitBrick.applyStatus('FREEZE', 180 + lvl * 25);
     } else if (typeId === 'POISON') {
       window.soundManager.poison();
-      hitBrick.applyStatus('POISON', lvl >= 2 ? 240 : 180);
+      hitBrick.applyStatus('POISON', 150 + lvl * 15);
     } else if (typeId === 'MULTI') {
-      const splitCount = lvl === 1 ? 2 : (lvl === 2 ? 3 : 4);
+      const splitCount = lvl >= 8 ? 4 : (lvl >= 5 ? 3 : (lvl >= 2 ? 2 : 1));
       for (let m = 0; m < splitCount; m++) {
         const sub = new Ball(ball.x, ball.y, 'NORMAL', true, lvl);
         const ang = (Math.random() - 0.5) * 2;
@@ -1122,27 +1204,27 @@ class Game {
 
     // GOLD計算（王冠レリック倍率反映）
     const crownLvl = this.getRelicLevel('RELIC_CROWN');
-    const crownMult = crownLvl === 1 ? 1.5 : (crownLvl === 2 ? 2.0 : (crownLvl >= 3 ? 2.5 : 1.0));
+    const crownMult = 1.0 + crownLvl * 0.12;
     const gainedGold = Math.round(brick.goldReward * this.goldMultiplier * crownMult);
     this.gold += gainedGold;
 
     // 吸血の牙（吸血回復効果）
     const vampLvl = this.getRelicLevel('RELIC_VAMPIRE');
     if (vampLvl > 0) {
-      const vampChance = vampLvl === 1 ? 0.15 : (vampLvl === 2 ? 0.25 : 0.35);
-      const healAmt = vampLvl >= 3 ? 2 : 1;
+      const vampChance = 0.05 + vampLvl * 0.03;
+      const healAmt = vampLvl >= 8 ? 2 : 1;
       if (Math.random() < vampChance && this.hp < this.maxHp) {
         this.hp = Math.min(this.maxHp, this.hp + healAmt);
         window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width/2, this.paddle.y - 15, `+${healAmt} HP`, '#00ff66', 13);
       }
     }
 
-    // ポイズンLv3: 周囲感染毒
-    if (this.ballLevels['POISON'] >= 3) {
+    // ポイズンLv10 MAX: 撃破時周囲感染毒
+    if (this.ballLevels['POISON'] >= 10) {
       this.bricks.forEach(other => {
         if (!other.destroyed) {
           const d = Math.hypot(brick.x - other.x, brick.y - other.y);
-          if (d < 90) other.applyStatus('POISON', 180);
+          if (d < 90) other.applyStatus('POISON', 200);
         }
       });
     }
@@ -1177,7 +1259,7 @@ class Game {
 
   updateMonsters() {
     const chronoLvl = this.getRelicLevel('RELIC_CHRONO');
-    const chronoFactor = chronoLvl === 1 ? 0.75 : (chronoLvl === 2 ? 0.60 : (chronoLvl >= 3 ? 0.45 : 1.0));
+    const chronoFactor = Math.max(0.55, 1.0 - chronoLvl * 0.045);
     let breachedDamage = 0;
 
     // ボス戦中の増援スポーンチェック
@@ -1211,18 +1293,16 @@ class Game {
         brick.destroyed = true;
         let dmg = 15;
         const aegisLvl = this.getRelicLevel('RELIC_AEGIS');
-        if (aegisLvl === 1) dmg = Math.round(dmg * 0.6);
-        else if (aegisLvl === 2) dmg = Math.round(dmg * 0.4);
-        else if (aegisLvl >= 3) dmg = Math.round(dmg * 0.25);
+        const cut = Math.min(0.65, aegisLvl * 0.06);
+        dmg = Math.max(1, Math.round(dmg * (1.0 - cut)));
         breachedDamage += dmg;
       } else if (brick.y + brick.height >= this.canvas.height - 10) {
         // 最下部防衛線突破
         brick.destroyed = true;
         let dmg = 20;
         const aegisLvl = this.getRelicLevel('RELIC_AEGIS');
-        if (aegisLvl === 1) dmg = Math.round(dmg * 0.6);
-        else if (aegisLvl === 2) dmg = Math.round(dmg * 0.4);
-        else if (aegisLvl >= 3) dmg = Math.round(dmg * 0.25);
+        const cut = Math.min(0.65, aegisLvl * 0.06);
+        dmg = Math.max(1, Math.round(dmg * (1.0 - cut)));
         breachedDamage += dmg;
       }
     }
@@ -1271,9 +1351,8 @@ class Game {
       if (result === 'hit_paddle') {
         let dmg = proj.damage;
         const aegisLvl = this.getRelicLevel('RELIC_AEGIS');
-        if (aegisLvl === 1) dmg = Math.round(dmg * 0.6);
-        else if (aegisLvl === 2) dmg = Math.round(dmg * 0.4);
-        else if (aegisLvl >= 3) dmg = Math.round(dmg * 0.25);
+        const cut = Math.min(0.65, aegisLvl * 0.06);
+        dmg = Math.max(1, Math.round(dmg * (1.0 - cut)));
 
         if (!this.godMode) {
           this.hp -= dmg;
@@ -1302,7 +1381,7 @@ class Game {
     if (aliveBricks.length === 0 && this.state === 'PLAYING') {
       const bonusGold = 15 + this.wave * 8;
       const crownLvl = this.getRelicLevel('RELIC_CROWN');
-      const crownMult = crownLvl === 1 ? 1.5 : (crownLvl === 2 ? 2.0 : (crownLvl >= 3 ? 2.5 : 1.0));
+      const crownMult = 1.0 + crownLvl * 0.12;
       this.gold += Math.round(bonusGold * this.goldMultiplier * crownMult);
       window.soundManager.levelUp();
 
@@ -1385,7 +1464,7 @@ class Game {
     }
 
     const magnetLvl = this.getRelicLevel('RELIC_MAGNET');
-    const magnetMultiplier = magnetLvl === 1 ? 2.0 : (magnetLvl === 2 ? 3.5 : (magnetLvl >= 3 ? 6.0 : 1.0));
+    const magnetMultiplier = 1.0 + magnetLvl * 0.4;
     for (let i = this.expGems.length - 1; i >= 0; i--) {
       const gem = this.expGems[i];
       gem.update(this.paddle, magnetMultiplier);

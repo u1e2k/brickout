@@ -288,11 +288,12 @@ class Ball {
     this.maxTrailLength = 6;
     this.destroyed = false;
 
-    // アイアンボール（NORMAL）専用：レベルごとの最下部反射能力
+    // アイアンボール（NORMAL）専用：最大Lv.10対応の最下部反射能力
     if (typeId === 'NORMAL' && !isSubBall) {
-      if (level === 1) this.bottomBounces = 1;
-      else if (level === 2) this.bottomBounces = 2;
-      else this.bottomBounces = 999; // Lv3: 実質無限バウンス
+      if (level < 4) this.bottomBounces = 1;
+      else if (level < 7) this.bottomBounces = 2;
+      else if (level < 10) this.bottomBounces = 3;
+      else this.bottomBounces = 999; // Lv10 MAX: 無限バウンス
     } else {
       this.bottomBounces = 0;
     }
@@ -452,7 +453,7 @@ class MonsterBrick {
       else this.color = '#00f0ff';
     }
 
-    const baseExp = type === 'BOSS' ? 200 : (type === 'ELITE' ? 60 : (sizeCategory === 'MINI' ? 10 : (sizeCategory === 'LARGE' ? 25 : 15)));
+    const baseExp = type === 'BOSS' ? 90 : (type === 'ELITE' ? 35 : (sizeCategory === 'MINI' ? 5 : (sizeCategory === 'LARGE' ? 14 : 8)));
     const baseGold = type === 'BOSS' ? 30 : (type === 'ELITE' ? 10 : (sizeCategory === 'LARGE' ? 4 : 2));
     this.expReward = baseExp;
     this.goldReward = baseGold;

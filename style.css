@@ -755,6 +755,17 @@ body {
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
+.debug-panel.hidden,
+.debug-panel:empty {
+  display: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 .debug-panel.minimized .debug-content {
   display: none;
 }
