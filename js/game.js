@@ -259,41 +259,41 @@ const PASSIVE_CARDS = [
   }
 ];
 
-// 拠点キャンプ永続アップグレード定義
+// 拠点キャンプ永続アップグレード定義（周回プレイ用価格設定）
 const TOWN_UPGRADES = [
   {
     id: 'TOWN_START_BALLS',
     name: '初期ボール数',
     desc: '出撃時の初期ボール所持数 +1',
-    cost: (lvl) => (lvl + 1) * 30,
+    cost: (lvl) => (lvl + 1) * 150,
     maxLevel: 5
   },
   {
     id: 'TOWN_BASE_HP',
     name: '拠点耐久力',
     desc: '出撃時の初期拠点HP +20',
-    cost: (lvl) => (lvl + 1) * 20,
+    cost: (lvl) => (lvl + 1) * 100,
     maxLevel: 5
   },
   {
     id: 'TOWN_BURST_CD',
     name: 'バースト充填技術',
     desc: '初期バーストクールダウン -10%',
-    cost: (lvl) => (lvl + 1) * 40,
+    cost: (lvl) => (lvl + 1) * 180,
     maxLevel: 5
   },
   {
     id: 'TOWN_GOLD_GAIN',
     name: 'ゴールド獲得率',
     desc: '獲得ゴールド倍率 +20%',
-    cost: (lvl) => (lvl + 1) * 25,
+    cost: (lvl) => (lvl + 1) * 120,
     maxLevel: 5
   },
   {
     id: 'TOWN_BASE_DAMAGE',
     name: '基礎打撃力',
     desc: '初期全ボールダメージ +15%',
-    cost: (lvl) => (lvl + 1) * 35,
+    cost: (lvl) => (lvl + 1) * 200,
     maxLevel: 5
   }
 ];
@@ -653,7 +653,7 @@ class Game {
     this.gold = 0;
     this.level = 1;
     this.exp = 0;
-    this.expToNext = 120; // 序盤の育成をじっくり楽しめるよう適正化
+    this.expToNext = 260; // 序盤の育成をじっくり楽しめるよう大幅適正化
 
     this.totalKills = 0;
     this.killsSinceLastBoss = 0;
@@ -717,7 +717,7 @@ class Game {
     this.updateHUD();
   }
 
-  // デッキスロットの描画（アイコン + レベルバッジ）
+  // デッキスロットの描画（最大3枠固定表示：アイコン + レベルバッジ + 空きスロット）
   renderDeckSlots() {
     const counts = {};
     this.ballDeck.forEach(id => {
@@ -725,6 +725,7 @@ class Game {
     });
 
     let html = '';
+    let renderedCount = 0;
     for (const [id, count] of Object.entries(counts)) {
       const cfg = BALL_DEFINITIONS[id] || BALL_DEFINITIONS.NORMAL;
       const lvl = this.ballLevels[id] || 1;
@@ -735,14 +736,22 @@ class Game {
           <span class="count">${lvlStr}${count > 1 ? ` x${count}` : ''}</span>
         </div>
       `;
+      renderedCount++;
     }
+
+    // 残りの空きスロット（最大3枠）
+    for (let i = renderedCount; i < 3; i++) {
+      html += `<div class="deck-ball-tag empty-slot" title="空きボールスロット (${i+1}/3)"><span>🔮</span><span class="count">空き</span></div>`;
+    }
+
     this.deckSlots.innerHTML = html;
   }
 
-  // 遺物スロットの描画（アイコン + レベルバッジ）
+  // 遺物スロットの描画（最大3枠固定表示：アイコン + レベルバッジ + 空きスロット）
   renderAccessorySlots() {
     if (!this.accessorySlots) return;
     let html = '';
+    let renderedCount = 0;
     for (const [id, lvl] of Object.entries(this.relicLevels)) {
       if (lvl > 0) {
         const def = RELIC_DEFINITIONS[id];
@@ -753,8 +762,15 @@ class Game {
             <span class="count" style="margin-left:2px; font-size:0.6rem; color:var(--neon-gold);">${lvlStr}</span>
           </div>
         `;
+        renderedCount++;
       }
     }
+
+    // 残りの空きスロット（最大3枠）
+    for (let i = renderedCount; i < 3; i++) {
+      html += `<div class="relic-tag empty-slot" title="空きレリックスロット (${i+1}/3)"><span>💍</span><span class="count" style="margin-left:2px; font-size:0.6rem; color:#666;">空き</span></div>`;
+    }
+
     this.accessorySlots.innerHTML = html;
   }
 
@@ -837,7 +853,7 @@ class Game {
         bh = 28;
       }
 
-      const brick = new MonsterBrick(bx, targetY, bw, bh, hp, type, species, sizeCategory);
+      const brick = new MonsterBrick(bx, targetY, bw, bh, hp, type, species, sizeCategory, waveNum);
       this.bricks.push(brick);
     }
 
@@ -880,7 +896,7 @@ class Game {
     const bx = (this.canvas.width - bossData.width) / 2;
     const targetY = 58;
     const bossHp = bossData.baseHp + this.wave * bossData.hpPerWave;
-    const boss = new MonsterBrick(bx, targetY, bossData.width, bossData.height, bossHp, 'BOSS', bossData.species, 'GIANT');
+    const boss = new MonsterBrick(bx, targetY, bossData.width, bossData.height, bossHp, 'BOSS', bossData.species, 'GIANT', this.wave);
     boss.name = bossData.name;
     this.bricks.push(boss);
   }
@@ -955,23 +971,30 @@ class Game {
     while (this.exp >= this.expToNext) {
       this.exp -= this.expToNext;
       this.level++;
-      this.expToNext = Math.floor(this.expToNext * 1.25 + 35);
+      this.expToNext = Math.floor(this.expToNext * 1.32 + 50);
       this.triggerLevelUp();
     }
 
     this.updateHUD();
   }
 
-  // レベルアップ3択カード生成（最大Lv.10対応）
+  // レベルアップ3択カード生成（最大Lv.10対応 ＆ ボール・レリック各最大3種所持枠制限）
   triggerLevelUp() {
     this.state = 'LEVELUP';
     window.soundManager.levelUp();
 
     const candidateCards = [];
 
-    // 1. ボール候補 (Lv.10まで)
+    // 所持済みのボール種別（Lv > 0）
+    const ownedBalls = Object.keys(this.ballLevels).filter(id => (this.ballLevels[id] || 0) > 0);
+    const canAddNewBall = ownedBalls.length < 3;
+
+    // 1. ボール候補 (Lv.10まで & 最大3種まで所持制限)
     Object.keys(BALL_DEFINITIONS).forEach(id => {
       const curLvl = this.ballLevels[id] || 0;
+      // 既に3種所持している場合は、所持済みボールのみ出現（4種目以降は出ない）
+      if (curLvl === 0 && !canAddNewBall) return;
+
       if (curLvl < 10) {
         const nextLvl = curLvl + 1;
         const def = BALL_DEFINITIONS[id];
@@ -988,9 +1011,16 @@ class Game {
       }
     });
 
-    // 2. 遺物・レリック候補 (Lv.10まで)
+    // 所持済みのレリック種別（Lv > 0）
+    const ownedRelics = Object.keys(this.relicLevels).filter(id => (this.relicLevels[id] || 0) > 0);
+    const canAddNewRelic = ownedRelics.length < 3;
+
+    // 2. 遺物・レリック候補 (Lv.10まで & 最大3種まで所持制限)
     Object.keys(RELIC_DEFINITIONS).forEach(id => {
       const curLvl = this.relicLevels[id] || 0;
+      // 既に3種所持している場合は、所持済みレリックのみ出現（4種目以降は出ない）
+      if (curLvl === 0 && !canAddNewRelic) return;
+
       if (curLvl < 10) {
         const nextLvl = curLvl + 1;
         const def = RELIC_DEFINITIONS[id];
@@ -1564,6 +1594,100 @@ class Game {
     this.ctx.restore();
   }
 
+  // デバッグ用：ボールレベルの直接変更（最大3種所持枠制限）
+  setBallLevel(typeId, targetLvl) {
+    targetLvl = Math.max(0, Math.min(10, targetLvl));
+    const curKeys = Object.keys(this.ballLevels).filter(k => (this.ballLevels[k] || 0) > 0);
+
+    if (targetLvl === 0) {
+      delete this.ballLevels[typeId];
+      this.ballDeck = this.ballDeck.filter(id => id !== typeId);
+    } else {
+      // 未所持の新規追加で既に3種所持している場合はブロック
+      if (!this.ballLevels[typeId] && curKeys.length >= 3) {
+        window.particleSystem.addFloatingText(
+          this.canvas.width / 2,
+          this.canvas.height / 2,
+          '⚠️ ボール所持上限（最大3種）です！',
+          '#ff3344',
+          18
+        );
+        return;
+      }
+      this.ballLevels[typeId] = targetLvl;
+      if (!this.ballDeck.includes(typeId)) {
+        this.ballDeck.push(typeId);
+      }
+    }
+    this.renderDeckSlots();
+    this.renderDebugLevelEditor();
+    this.updateHUD();
+  }
+
+  // デバッグ用：レリックレベルの直接変更（最大3種所持枠制限）
+  setRelicLevel(id, targetLvl) {
+    targetLvl = Math.max(0, Math.min(10, targetLvl));
+    const curKeys = Object.keys(this.relicLevels).filter(k => (this.relicLevels[k] || 0) > 0);
+
+    if (targetLvl === 0) {
+      delete this.relicLevels[id];
+    } else {
+      // 未所持の新規追加で既に3種所持している場合はブロック
+      if (!this.relicLevels[id] && curKeys.length >= 3) {
+        window.particleSystem.addFloatingText(
+          this.canvas.width / 2,
+          this.canvas.height / 2,
+          '⚠️ レリック所持上限（最大3種）です！',
+          '#ffd000',
+          18
+        );
+        return;
+      }
+      this.relicLevels[id] = targetLvl;
+    }
+    this.renderAccessorySlots();
+    this.renderDebugLevelEditor();
+    this.updateHUD();
+  }
+
+  renderDebugLevelEditor() {
+    const ballContainer = document.getElementById('dbg-ball-editor-list');
+    const relicContainer = document.getElementById('dbg-relic-editor-list');
+    if (!ballContainer || !relicContainer) return;
+
+    // ボール一覧
+    let bHtml = '';
+    Object.keys(BALL_DEFINITIONS).forEach(id => {
+      const def = BALL_DEFINITIONS[id];
+      const curLvl = this.ballLevels[id] || 0;
+      bHtml += `
+        <div class="dbg-editor-row">
+          <span class="dbg-item-name" style="color:${def.color};">${def.icon} ${def.name.slice(0, 7)}</span>
+          <button class="dbg-mini-btn" onclick="window.game.setBallLevel('${id}', ${(curLvl - 1)})">-</button>
+          <span class="dbg-lvl-badge ${curLvl === 10 ? 'max' : (curLvl > 0 ? 'active' : '')}">${curLvl === 0 ? 'OFF' : (curLvl === 10 ? 'MAX' : `Lv.${curLvl}`)}</span>
+          <button class="dbg-mini-btn" onclick="window.game.setBallLevel('${id}', ${(curLvl + 1)})">+</button>
+        </div>
+      `;
+    });
+    ballContainer.innerHTML = bHtml;
+
+    // レリック一覧
+    let rHtml = '';
+    Object.keys(RELIC_DEFINITIONS).forEach(id => {
+      const def = RELIC_DEFINITIONS[id];
+      const curLvl = this.relicLevels[id] || 0;
+      rHtml += `
+        <div class="dbg-editor-row">
+          <span class="dbg-item-name">${def.icon} ${def.name.slice(0, 7)}</span>
+          <button class="dbg-mini-btn" onclick="window.game.setRelicLevel('${id}', ${(curLvl - 1)})">-</button>
+          <span class="dbg-lvl-badge ${curLvl === 10 ? 'max' : (curLvl > 0 ? 'active' : '')}">${curLvl === 0 ? 'OFF' : (curLvl === 10 ? 'MAX' : `Lv.${curLvl}`)}</span>
+          <button class="dbg-mini-btn" onclick="window.game.setRelicLevel('${id}', ${(curLvl + 1)})">+</button>
+        </div>
+      `;
+    });
+    relicContainer.innerHTML = rHtml;
+  }
+
   // デバッグパネルの初期化とUI構築
   initDebugMode() {
     if (!this.debugPanel) return;
@@ -1591,6 +1715,12 @@ class Game {
           <button class="debug-btn" id="debug-btn-wave">⏩ NextWave (N)</button>
           <button class="debug-btn" id="debug-btn-burst">⏱️ Burst (R)</button>
         </div>
+
+        <div class="debug-section-title">🔮 BALL LEVEL EDITOR</div>
+        <div class="dbg-editor-container" id="dbg-ball-editor-list"></div>
+
+        <div class="debug-section-title" style="margin-top:6px;">💍 RELIC LEVEL EDITOR</div>
+        <div class="dbg-editor-container" id="dbg-relic-editor-list"></div>
       </div>
     `;
 
@@ -1627,6 +1757,8 @@ class Game {
     document.getElementById('debug-btn-burst').addEventListener('click', () => {
       this.burstCooldown = 0;
     });
+
+    this.renderDebugLevelEditor();
   }
 
   updateDebugStats() {

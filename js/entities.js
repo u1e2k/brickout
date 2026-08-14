@@ -422,7 +422,7 @@ class Ball {
 
 // モンスターブロック（敵）
 class MonsterBrick {
-  constructor(x, targetY, width, height, maxHp = 50, type = 'NORMAL', species = 'SLIME', sizeCategory = 'NORMAL') {
+  constructor(x, targetY, width, height, maxHp = 50, type = 'NORMAL', species = 'SLIME', sizeCategory = 'NORMAL', wave = 1) {
     this.x = x;
     this.targetY = targetY;
     // 画面外の上部（-60px〜-30px）からゆっくり進入してスポーン
@@ -438,6 +438,7 @@ class MonsterBrick {
     else if (sizeCategory === 'LARGE') sizeMultiplier = 1.6;
     else if (sizeCategory === 'GIANT') sizeMultiplier = 3.2;
 
+    this.wave = wave;
     this.maxHp = Math.round(maxHp * sizeMultiplier);
     this.hp = this.maxHp;
 
@@ -453,7 +454,8 @@ class MonsterBrick {
       else this.color = '#00f0ff';
     }
 
-    const baseExp = type === 'BOSS' ? 90 : (type === 'ELITE' ? 35 : (sizeCategory === 'MINI' ? 5 : (sizeCategory === 'LARGE' ? 14 : 8)));
+    // EXPドロップ量を大幅マイルド化（じっくり成長するゲームテンポ）
+    const baseExp = type === 'BOSS' ? 50 : (type === 'ELITE' ? 18 : (sizeCategory === 'MINI' ? 3 : (sizeCategory === 'LARGE' ? 9 : 5)));
     const baseGold = type === 'BOSS' ? 30 : (type === 'ELITE' ? 10 : (sizeCategory === 'LARGE' ? 4 : 2));
     this.expReward = baseExp;
     this.goldReward = baseGold;
@@ -474,15 +476,16 @@ class MonsterBrick {
     this.frozenTicks = 0;
     this.hitFlash = 0;
 
-    // 飛び道具攻撃タイマー
+    // 飛び道具攻撃タイマー（序盤は極めて穏やか、WAVE進行に伴って過激化）
+    const waveSpeedFactor = Math.max(0.55, 1.0 - (wave - 1) * 0.07);
     if (this.type === 'BOSS') {
-      this.shootInterval = 85; // ボスは約1.4秒ごとに弾幕
-      this.shootTimer = 60;
+      this.shootInterval = Math.round((wave <= 2 ? 150 : 100) * waveSpeedFactor);
+      this.shootTimer = 90;
     } else if (this.type === 'ELITE' || this.species === 'SKULL') {
-      this.shootInterval = 160 + Math.random() * 80; // エリートは約3秒ごと
+      this.shootInterval = Math.round((wave <= 2 ? 320 : 220) * waveSpeedFactor + Math.random() * 60);
       this.shootTimer = this.shootInterval;
     } else if (this.species === 'EYE' || this.species === 'BAT') {
-      this.shootInterval = 220 + Math.random() * 120; // ビホルダー/バットは約4〜5秒ごと
+      this.shootInterval = Math.round((wave <= 2 ? 400 : 280) * waveSpeedFactor + Math.random() * 80);
       this.shootTimer = this.shootInterval;
     } else {
       this.shootInterval = 0; // スライム・ゴーレムは射撃なし（体当たり）
@@ -518,7 +521,8 @@ class MonsterBrick {
       this.frozenTicks = duration;
     }
   }
-    update(chronoSlowFactor = 1.0, paddle = null, projectiles = []) {
+
+  update(chronoSlowFactor = 1.0, paddle = null, projectiles = []) {
     if (this.hitFlash > 0) this.hitFlash--;
 
     this.animTime += 0.08;
@@ -577,7 +581,7 @@ class MonsterBrick {
     }
   }
 
-  // 飛び道具発射処理（相殺不能弾含む）
+  // 飛び道具発射処理（WAVE連動の相殺不能弾スケーリング）
   fireProjectiles(paddle, projectiles) {
     const cx = this.x + this.width / 2;
     const cy = this.y + this.height;
@@ -585,13 +589,15 @@ class MonsterBrick {
     const targetY = paddle.y;
     const angle = Math.atan2(targetY - cy, targetX - cx);
 
+    // 序盤（WAVE 1〜2）は相殺不能弾ゼロ、WAVE 3以降から徐々に解禁
+    const unstoppableChance = (this.wave || 1) <= 2 ? 0 : Math.min(0.45, ((this.wave || 1) - 2) * 0.09);
+
     if (this.type === 'BOSS') {
       window.soundManager.bossShoot();
       this.fireBossProjectiles(cx, cy, angle, targetX, targetY, projectiles);
     } else if (this.type === 'ELITE' || this.species === 'SKULL') {
       window.soundManager.enemyShoot();
-      // エリートは50%で【相殺不能】呪怨ドクロ弾
-      const isUnstoppable = Math.random() < 0.5;
+      const isUnstoppable = Math.random() < unstoppableChance;
       if (isUnstoppable) {
         projectiles.push(new EnemyProjectile(cx, cy, Math.cos(angle) * 3.2, Math.sin(angle) * 3.2, 16, '#c084fc', 8, false, true));
       } else {
@@ -602,8 +608,7 @@ class MonsterBrick {
       }
     } else if (this.species === 'EYE') {
       window.soundManager.enemyShoot();
-      // EYEは30%で【相殺不能】暗黒眼光線
-      const isUnstoppable = Math.random() < 0.3;
+      const isUnstoppable = Math.random() < unstoppableChance * 0.7;
       projectiles.push(new EnemyProjectile(cx, cy, Math.cos(angle) * (isUnstoppable ? 3.6 : 2.8), Math.sin(angle) * (isUnstoppable ? 3.6 : 2.8), isUnstoppable ? 14 : 8, isUnstoppable ? '#ff0055' : '#f59e0b', isUnstoppable ? 7 : 5, false, isUnstoppable));
     } else if (this.species === 'BAT') {
       window.soundManager.enemyShoot();

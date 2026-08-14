@@ -288,10 +288,21 @@ body {
   padding: 1px 6px;
   border-radius: 10px;
   font-size: 0.82rem;
-  line-height: 1;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
-  transition: transform 0.15s ease;
-  cursor: default;
+  font-family: var(--font-display);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+  transition: all 0.2s ease;
+}
+
+.deck-ball-tag.empty-slot, .relic-tag.empty-slot {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+
+.deck-ball-tag.empty-slot span, .relic-tag.empty-slot span {
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 
 .deck-ball-tag:hover, .relic-tag:hover {
@@ -833,6 +844,85 @@ body {
   background: #ff0055;
   border-color: #ff3344;
   color: #fff;
+}
+
+.debug-section-title {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--neon-cyan);
+  border-bottom: 1px dashed rgba(0, 240, 255, 0.3);
+  padding-bottom: 2px;
+}
+
+.dbg-editor-container {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.dbg-editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.62rem;
+}
+
+.dbg-item-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dbg-mini-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 3px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 0.7rem;
+}
+
+.dbg-mini-btn:hover {
+  background: var(--neon-cyan);
+  color: #000;
+}
+
+.dbg-lvl-badge {
+  display: inline-block;
+  min-width: 32px;
+  text-align: center;
+  font-size: 0.58rem;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #888;
+  margin: 0 3px;
+}
+
+.dbg-lvl-badge.active {
+  background: rgba(0, 240, 255, 0.2);
+  color: var(--neon-cyan);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+}
+
+.dbg-lvl-badge.max {
+  background: rgba(255, 208, 0, 0.25);
+  color: var(--neon-gold);
+  border: 1px solid var(--neon-gold);
+  font-weight: bold;
 }
 
 /* Mobile & Small Screen Responsive */
