@@ -137,10 +137,23 @@ const PASSIVE_CARDS = [
     apply: (game) => { game.critChance += 0.15; }
   },
   {
+    id: 'PASSIVE_BURST_CHARGE',
+    type: 'PASSIVE',
+    title: '⚡ ハイパーチャージャー',
+    icon: '⚡',
+    rarity: 'epic',
+    desc: '一斉バースト射出のクールダウン時間が 30% 短縮される！',
+    apply: (game) => {
+      game.burstCooldownMultiplier = (game.burstCooldownMultiplier || 1.0) * 0.70;
+      game.maxBurstCooldown = Math.max(35, Math.floor(150 * game.burstCooldownMultiplier));
+      game.burstCooldown = 0;
+    }
+  },
+  {
     id: 'PASSIVE_SHOOT_RATE',
     type: 'PASSIVE',
     title: '⏩ 連射スピードアップ',
-    icon: '⚡',
+    icon: '⏩',
     rarity: 'rare',
     desc: 'ボールの自動連射間隔が 25% 短縮される。',
     apply: (game) => { game.autoShootInterval = Math.max(20, Math.floor(game.autoShootInterval * 0.75)); }
@@ -182,6 +195,13 @@ const TOWN_UPGRADES = [
     name: '拠点耐久力',
     desc: '出撃時の初期拠点HP +20',
     cost: (lvl) => (lvl + 1) * 20,
+    maxLevel: 5
+  },
+  {
+    id: 'TOWN_BURST_CD',
+    name: 'バースト充填技術',
+    desc: '初期バーストクールダウン -10%',
+    cost: (lvl) => (lvl + 1) * 40,
     maxLevel: 5
   },
   {
@@ -242,6 +262,8 @@ class Game {
     this.resumeBtn = document.getElementById('resume-btn');
     this.restartFromPauseBtn = document.getElementById('restart-from-pause-btn');
     this.retryBtn = document.getElementById('retry-btn');
+    this.shareXBtn = document.getElementById('share-x-btn');
+    this.debugPanel = document.getElementById('debug-panel');
 
     // 永続データロード
     this.savedGold = parseInt(localStorage.getItem('ballxpit_gold') || '0', 10);
@@ -256,10 +278,10 @@ class Game {
     this.exp = 0;
     this.expToNext = 50;
 
-    // キルカウントとボス進捗
+    // キルカウントとボス進捗（最初はじっくり育成できるよう50体に調整）
     this.totalKills = 0;
     this.killsSinceLastBoss = 0;
-    this.killsForNextBoss = 25; // 25体撃破ごとにボス襲来！
+    this.killsForNextBoss = 50;
 
     // 戦闘ステータス
     this.maxHp = 100;
@@ -269,6 +291,17 @@ class Game {
     this.goldMultiplier = 1.0;
     this.autoShootInterval = 90; // 初期レート約1.5秒に1発
     this.autoShootTimer = 0;
+
+    // バースト発射クールダウン（約2.5秒 = 150フレーム）
+    this.burstCooldown = 0;
+    this.burstCooldownMultiplier = 1.0;
+    this.maxBurstCooldown = 150;
+
+    // デバッグモードフラグ & ステータス
+    this.isDebug = new URLSearchParams(window.location.search).get('debug') === 'true';
+    this.godMode = false;
+    this.lastFrameTime = performance.now();
+    this.fps = 60;
 
     // ボールとレリックのレベル管理 { id: level (1..3) }
     this.ballLevels = { NORMAL: 1 };
@@ -285,12 +318,17 @@ class Game {
     // 入力
     this.keys = {};
     this.mouseX = null;
+    this.mouseY = null;
     this.currentChoices = [];
     this.selectedCardIndex = 0;
 
     this.initEventListeners();
     this.renderTownHub();
     this.updateHUD();
+
+    if (this.isDebug) {
+      this.initDebugMode();
+    }
   }
 
   initEventListeners() {
@@ -300,6 +338,44 @@ class Game {
       if (e.key) {
         this.keys[e.key] = true;
         this.keys[e.key.toLowerCase()] = true;
+      }
+
+      // デバッグ専用ショートカットキー
+      if (this.isDebug) {
+        if (e.code === 'KeyL') {
+          this.gainExp(this.expToNext - this.exp);
+          return;
+        } else if (e.code === 'KeyG') {
+          this.gold += 1000;
+          this.updateHUD();
+          window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width/2, this.paddle.y - 20, '+1,000 GOLD!', '#ffd000', 16);
+          return;
+        } else if (e.code === 'KeyK') {
+          this.bricks.forEach(b => { if (!b.destroyed) this.destroyMonster(b); });
+          return;
+        } else if (e.code === 'KeyB') {
+          this.spawnBossEvent();
+          return;
+        } else if (e.code === 'KeyH') {
+          this.hp = this.maxHp;
+          this.updateHUD();
+          window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width/2, this.paddle.y - 20, 'FULL HEAL!', '#00ff66', 16);
+          return;
+        } else if (e.code === 'KeyT') {
+          this.godMode = !this.godMode;
+          window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width/2, this.paddle.y - 20, this.godMode ? '🛡️ GOD MODE ON' : 'GOD MODE OFF', '#ff0055', 16);
+          const godBtn = document.getElementById('debug-btn-god');
+          if (godBtn) godBtn.classList.toggle('active-god', this.godMode);
+          return;
+        } else if (e.code === 'KeyN') {
+          this.bricks = [];
+          this.checkWaveClear();
+          return;
+        } else if (e.code === 'KeyR') {
+          this.burstCooldown = 0;
+          window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width/2, this.paddle.y - 20, 'BURST READY!', '#00f0ff', 16);
+          return;
+        }
       }
 
       if (this.state === 'LEVELUP') {
@@ -357,21 +433,31 @@ class Game {
     window.addEventListener('keyup', handleKeyUp);
     document.addEventListener('keyup', handleKeyUp);
 
-    this.canvas.addEventListener('pointermove', (e) => {
+    // ポインター（マウス / タッチ）位置のスケール変換
+    const updatePointerPos = (e) => {
       const rect = this.canvas.getBoundingClientRect();
       const scaleX = this.canvas.width / rect.width;
+      const scaleY = this.canvas.height / rect.height;
       this.mouseX = (e.clientX - rect.left) * scaleX;
+      this.mouseY = (e.clientY - rect.top) * scaleY;
+    };
+
+    this.canvas.addEventListener('pointermove', updatePointerPos);
+    this.canvas.addEventListener('pointerdown', (e) => {
+      window.soundManager.init();
+      updatePointerPos(e);
+      if (this.state === 'PLAYING') {
+        this.burstLaunch();
+      }
     });
 
     this.canvas.addEventListener('pointerleave', () => {
       this.mouseX = null;
+      this.mouseY = null;
     });
 
-    this.canvas.addEventListener('pointerdown', () => {
-      window.soundManager.init();
-      if (this.state === 'PLAYING') {
-        this.burstLaunch();
-      }
+    this.canvas.addEventListener('pointerup', () => {
+      // タッチ終了時も座標クリアはせず滑らかに保持
     });
 
     if (this.volumeSlider) {
@@ -396,6 +482,9 @@ class Game {
       this.gameOverModal.classList.add('hidden');
       this.returnToTown();
     });
+    if (this.shareXBtn) {
+      this.shareXBtn.addEventListener('click', () => this.shareOnX());
+    }
     this.soundBtn.addEventListener('click', () => this.toggleSound());
     this.pauseBtn.addEventListener('click', () => this.togglePause());
   }
@@ -490,6 +579,7 @@ class Game {
 
     this.totalKills = 0;
     this.killsSinceLastBoss = 0;
+    this.killsForNextBoss = 50; // 初回は50体撃破でボス出現
 
     const extraHp = (this.savedTownUpgrades['TOWN_BASE_HP'] || 0) * 20;
     this.maxHp = 100 + extraHp;
@@ -500,6 +590,10 @@ class Game {
 
     const extraGoldRate = (this.savedTownUpgrades['TOWN_GOLD_GAIN'] || 0) * 0.20;
     this.goldMultiplier = 1.0 + extraGoldRate;
+
+    const burstCdReduction = (this.savedTownUpgrades['TOWN_BURST_CD'] || 0) * 0.10;
+    this.burstCooldownMultiplier = Math.max(0.3, 1.0 - burstCdReduction);
+    this.maxBurstCooldown = Math.max(35, Math.floor(150 * this.burstCooldownMultiplier));
 
     const extraStartBalls = this.savedTownUpgrades['TOWN_START_BALLS'] || 0;
     this.ballDeck = ['NORMAL'];
@@ -513,6 +607,7 @@ class Game {
     this.critChance = 0.05;
     this.autoShootInterval = 90;
     this.autoShootTimer = 0;
+    this.burstCooldown = 0;
 
     this.paddle.reset();
     this.balls = [];
@@ -675,22 +770,38 @@ class Game {
     );
   }
 
-  // ボス襲来召喚イベント
-  spawnBossEvent() {
+  // ボス襲来召喚イベント（多様なボスのバリエーション）
+  spawnBossEvent(forcedSpecies = null) {
+    const bossVariations = [
+      { species: 'DRAGON', name: '深淵竜 ドラゴンロード', icon: '🐲', color: '#ff3344', width: 130, height: 38, baseHp: 320, hpPerWave: 120 },
+      { species: 'KRAKEN', name: '深淵の巨妖 クラーケン', icon: '🐙', color: '#0284c7', width: 110, height: 46, baseHp: 380, hpPerWave: 130 },
+      { species: 'SKULL_KING', name: '死霊王 ネクロロード', icon: '💀', color: '#9333ea', width: 105, height: 36, baseHp: 280, hpPerWave: 110 },
+      { species: 'ELDER_EYE', name: '全知の虚無神 アビス・アイ', icon: '👁️', color: '#ea580c', width: 120, height: 46, baseHp: 340, hpPerWave: 125 },
+      { species: 'TITAN', name: '古代機神 ゴーレム・コロッサス', icon: '🤖', color: '#16a34a', width: 140, height: 42, baseHp: 460, hpPerWave: 150 }
+    ];
+
+    let bossData = null;
+    if (forcedSpecies) {
+      bossData = bossVariations.find(b => b.species === forcedSpecies) || bossVariations[0];
+    } else {
+      bossData = bossVariations[Math.floor(Math.random() * bossVariations.length)];
+    }
+
     window.soundManager.bossWarning();
-    window.particleSystem.addShake(15);
+    window.particleSystem.addShake(16);
     window.particleSystem.addFloatingText(
       this.canvas.width / 2,
       this.canvas.height / 2 - 40,
-      '⚠️ WARNING! BOSS APPROACHING!',
-      '#ff0055',
-      28
+      `⚠️ WARNING! ${bossData.icon} ${bossData.name} ARRIVES!`,
+      bossData.color,
+      24
     );
 
-    const bx = this.canvas.width / 2 - 60;
-    const targetY = 60;
-    const bossHp = 250 + this.wave * 120;
-    const boss = new MonsterBrick(bx, targetY, 120, 36, bossHp, 'BOSS', 'DRAGON', 'GIANT');
+    const bx = (this.canvas.width - bossData.width) / 2;
+    const targetY = 58;
+    const bossHp = bossData.baseHp + this.wave * bossData.hpPerWave;
+    const boss = new MonsterBrick(bx, targetY, bossData.width, bossData.height, bossHp, 'BOSS', bossData.species, 'GIANT');
+    boss.name = bossData.name;
     this.bricks.push(boss);
   }
 
@@ -718,8 +829,33 @@ class Game {
   }
 
   burstLaunch() {
+    // クールダウン中は発射不可（連打防止）
+    if (this.burstCooldown > 0) {
+      window.soundManager.ballHit();
+      const remainSec = (this.burstCooldown / 60).toFixed(1);
+      window.particleSystem.addFloatingText(
+        this.paddle.x + this.paddle.width / 2,
+        this.paddle.y - 18,
+        `⏳ CHARGING... (${remainSec}s)`,
+        '#ffd000',
+        13
+      );
+      return;
+    }
+
+    // 連射速度パッシブや強化によるクールダウン短縮
+    const rateFactor = (this.autoShootInterval / 90);
+    this.burstCooldown = Math.max(45, Math.floor(this.maxBurstCooldown * rateFactor));
+
     window.soundManager.burstLaunch();
     window.particleSystem.addShake(4);
+    window.particleSystem.addFloatingText(
+      this.paddle.x + this.paddle.width / 2,
+      this.paddle.y - 20,
+      '⚡ BURST LAUNCH!',
+      '#00f0ff',
+      16
+    );
 
     this.ballDeck.forEach((typeId, idx) => {
       setTimeout(() => {
@@ -1017,9 +1153,10 @@ class Game {
       brick.x + brick.width / 2, brick.y + brick.height / 2, brick.color, 12
     );
 
-    // 一定数撃破でボス出現イベント！
+    // 一定数撃破でボス出現イベント！（出現ごとに次回までの必要キル数を+15体ずつ増加しテンポ最適化）
     if (this.killsSinceLastBoss >= this.killsForNextBoss) {
       this.killsSinceLastBoss = 0;
+      this.killsForNextBoss += 15;
       this.spawnBossEvent();
     }
 
@@ -1061,20 +1198,36 @@ class Game {
       // パドル情報と敵弾配列を渡して射撃更新
       brick.update(chronoFactor, this.paddle, this.enemyProjectiles);
 
-      if (brick.y + brick.height >= this.paddle.y) {
-        brick.destroyed = true;
+      // 状態異常（燃焼・毒）による死亡を検知し確実にジェムをドロップ
+      if (brick.pendingKilled || brick.hp <= 0) {
+        brick.pendingKilled = false;
+        this.destroyMonster(brick);
+        continue;
+      }
 
+      // 防衛突破判定（自機のY座標または画面下部）
+      if (brick.y + brick.height >= this.paddle.y && brick.y + brick.height <= this.paddle.y + this.paddle.height + 15) {
+        // パドルと直接接触
+        brick.destroyed = true;
         let dmg = 15;
         const aegisLvl = this.getRelicLevel('RELIC_AEGIS');
         if (aegisLvl === 1) dmg = Math.round(dmg * 0.6);
         else if (aegisLvl === 2) dmg = Math.round(dmg * 0.4);
         else if (aegisLvl >= 3) dmg = Math.round(dmg * 0.25);
-
+        breachedDamage += dmg;
+      } else if (brick.y + brick.height >= this.canvas.height - 10) {
+        // 最下部防衛線突破
+        brick.destroyed = true;
+        let dmg = 20;
+        const aegisLvl = this.getRelicLevel('RELIC_AEGIS');
+        if (aegisLvl === 1) dmg = Math.round(dmg * 0.6);
+        else if (aegisLvl === 2) dmg = Math.round(dmg * 0.4);
+        else if (aegisLvl >= 3) dmg = Math.round(dmg * 0.25);
         breachedDamage += dmg;
       }
     }
 
-    if (breachedDamage > 0) {
+    if (breachedDamage > 0 && !this.godMode) {
       this.hp -= breachedDamage;
       window.soundManager.paddleDamage();
       window.particleSystem.addShake(12);
@@ -1099,16 +1252,18 @@ class Game {
       const proj = this.enemyProjectiles[i];
       const result = proj.update(this.paddle, this.canvas.width, this.canvas.height);
 
-      // 自機オーブ（ボール）との衝突相殺判定
-      for (let b = 0; b < this.balls.length; b++) {
-        const ball = this.balls[b];
-        const dist = Math.hypot(ball.x - proj.x, ball.y - proj.y);
-        if (dist <= ball.radius + proj.radius) {
-          proj.destroyed = true;
-          window.soundManager.ballHit();
-          window.particleSystem.createShockwave(proj.x, proj.y, '#00f0ff', 20);
-          window.particleSystem.addFloatingText(proj.x, proj.y - 8, '✨ CANCELLED!', '#00f0ff', 11);
-          break;
+      // 自機オーブ（ボール）との衝突相殺判定（※相殺不能弾 isUnstoppable は相殺されない！）
+      if (!proj.isUnstoppable) {
+        for (let b = 0; b < this.balls.length; b++) {
+          const ball = this.balls[b];
+          const dist = Math.hypot(ball.x - proj.x, ball.y - proj.y);
+          if (dist <= ball.radius + proj.radius) {
+            proj.destroyed = true;
+            window.soundManager.ballHit();
+            window.particleSystem.createShockwave(proj.x, proj.y, '#00f0ff', 20);
+            window.particleSystem.addFloatingText(proj.x, proj.y - 8, '✨ CANCELLED!', '#00f0ff', 11);
+            break;
+          }
         }
       }
 
@@ -1120,15 +1275,19 @@ class Game {
         else if (aegisLvl === 2) dmg = Math.round(dmg * 0.4);
         else if (aegisLvl >= 3) dmg = Math.round(dmg * 0.25);
 
-        this.hp -= dmg;
-        window.soundManager.paddleDamage();
-        window.particleSystem.addShake(proj.isMeteor ? 14 : 7);
-        window.particleSystem.createExplosionParticles(proj.x, proj.y, proj.color, 10);
-        window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width / 2, this.paddle.y - 15, `-${dmg} HP!`, '#ff0055', 16);
-        this.updateHUD();
+        if (!this.godMode) {
+          this.hp -= dmg;
+          window.soundManager.paddleDamage();
+          window.particleSystem.addShake(proj.isMeteor ? 14 : 7);
+          window.particleSystem.createExplosionParticles(proj.x, proj.y, proj.color, 10);
+          window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width / 2, this.paddle.y - 15, `-${dmg} HP!`, '#ff0055', 16);
+          this.updateHUD();
 
-        if (this.hp <= 0) {
-          this.handleGameOver();
+          if (this.hp <= 0) {
+            this.handleGameOver();
+          }
+        } else {
+          window.particleSystem.addFloatingText(this.paddle.x + this.paddle.width / 2, this.paddle.y - 15, '🛡️ BLOCKED!', '#00f0ff', 14);
         }
       }
 
@@ -1173,6 +1332,20 @@ class Game {
     this.gameOverModal.classList.remove('hidden');
   }
 
+  shareOnX() {
+    const text = `🎮【ORB x PIT - 深淵の魔球サバイバー】で深淵モンスターを撃退！\n` +
+                 `━━━━━━━━━━━━━━━━━\n` +
+                 `⚔️ 到達WAVE: ${this.wave}\n` +
+                 `🎯 最終スコア: ${this.score.toLocaleString()} PTS\n` +
+                 `💰 獲得GOLD: ${this.gold}G\n` +
+                 `⭐ 最終レベル: Lv.${this.level}\n` +
+                 `━━━━━━━━━━━━━━━━━\n` +
+                 `#ORBxPIT #深淵の魔球サバイバー #ブラウザゲーム #ローグライト`;
+    const url = window.location.origin + window.location.pathname;
+    const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+    window.open(tweetUrl, '_blank', 'width=600,height=450');
+  }
+
   updateHUD() {
     this.hudLevel.textContent = this.level;
     this.hudWave.textContent = this.wave;
@@ -1189,7 +1362,13 @@ class Game {
   }
 
   update() {
-    this.paddle.update(this.keys, this.mouseX);
+    // バーストクールダウンのカウントダウン
+    if (this.burstCooldown > 0) {
+      this.burstCooldown--;
+    }
+
+    // 自機移動更新（前後左右2D）
+    this.paddle.update(this.keys, this.mouseX, this.mouseY);
     this.updateAutoShooter();
     this.updateMonsters();
     this.updateEnemyProjectiles();
@@ -1220,6 +1399,11 @@ class Game {
 
     this.checkWaveClear();
     window.particleSystem.update();
+
+    // デバッグHUDの更新
+    if (this.isDebug) {
+      this.updateDebugStats();
+    }
   }
 
   draw() {
@@ -1239,7 +1423,44 @@ class Game {
     this.balls.forEach(b => b.draw(this.ctx));
     this.paddle.draw(this.ctx);
 
+    // バーストチャージゲージ（自機直下）の描画
+    this.drawBurstGauge();
+
     window.particleSystem.draw(this.ctx);
+
+    this.ctx.restore();
+  }
+
+  // バーストチャージゲージの描画
+  drawBurstGauge() {
+    if (this.state !== 'PLAYING') return;
+    this.ctx.save();
+
+    const gx = this.paddle.x;
+    const gy = this.paddle.y + this.paddle.height + 5;
+    const gw = this.paddle.width;
+    const gh = 3;
+
+    if (this.burstCooldown > 0) {
+      const progress = 1 - (this.burstCooldown / this.maxBurstCooldown);
+      this.ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      this.ctx.fillRect(gx, gy, gw, gh);
+      this.ctx.fillStyle = '#ffd000';
+      this.ctx.shadowBlur = 6;
+      this.ctx.shadowColor = '#ffd000';
+      this.ctx.fillRect(gx, gy, gw * progress, gh);
+    } else {
+      // READY 発光表示
+      this.ctx.fillStyle = '#00f0ff';
+      this.ctx.shadowBlur = 8;
+      this.ctx.shadowColor = '#00f0ff';
+      this.ctx.fillRect(gx, gy, gw, gh);
+
+      this.ctx.font = '600 9px Orbitron, sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = 'rgba(0, 240, 255, 0.85)';
+      this.ctx.fillText('⚡ BURST READY', this.paddle.x + this.paddle.width / 2, gy + 12);
+    }
 
     this.ctx.restore();
   }
@@ -1262,6 +1483,90 @@ class Game {
       this.ctx.stroke();
     }
     this.ctx.restore();
+  }
+
+  // デバッグパネルの初期化とUI構築
+  initDebugMode() {
+    if (!this.debugPanel) return;
+    this.debugPanel.classList.remove('hidden');
+
+    this.debugPanel.innerHTML = `
+      <div class="debug-header" id="debug-header">
+        <span>🛠️ DEBUG PANEL</span>
+        <span id="debug-toggle-icon">▼</span>
+      </div>
+      <div class="debug-content">
+        <div class="debug-info">
+          <span>FPS: <b id="dbg-fps">60</b></span>
+          <span>BALLS: <b id="dbg-balls">0</b></span>
+          <span>ENEMIES: <b id="dbg-enemies">0</b></span>
+          <span>GEMS: <b id="dbg-gems">0</b></span>
+        </div>
+        <div class="debug-btn-grid">
+          <button class="debug-btn" id="debug-btn-lvup">⚡ Lv UP (L)</button>
+          <button class="debug-btn" id="debug-btn-gold">💰 +1000G (G)</button>
+          <button class="debug-btn" id="debug-btn-kill">👾 Kill All (K)</button>
+          <button class="debug-btn" id="debug-btn-boss">🐲 Boss (B)</button>
+          <button class="debug-btn" id="debug-btn-heal">💖 Heal (H)</button>
+          <button class="debug-btn" id="debug-btn-god">🛡️ GodMode (T)</button>
+          <button class="debug-btn" id="debug-btn-wave">⏩ NextWave (N)</button>
+          <button class="debug-btn" id="debug-btn-burst">⏱️ Burst (R)</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('debug-header').addEventListener('click', () => {
+      this.debugPanel.classList.toggle('minimized');
+      document.getElementById('debug-toggle-icon').textContent = this.debugPanel.classList.contains('minimized') ? '▲' : '▼';
+    });
+
+    document.getElementById('debug-btn-lvup').addEventListener('click', () => {
+      this.gainExp(this.expToNext - this.exp);
+    });
+    document.getElementById('debug-btn-gold').addEventListener('click', () => {
+      this.gold += 1000;
+      this.updateHUD();
+    });
+    document.getElementById('debug-btn-kill').addEventListener('click', () => {
+      this.bricks.forEach(b => { if (!b.destroyed) this.destroyMonster(b); });
+    });
+    document.getElementById('debug-btn-boss').addEventListener('click', () => {
+      this.spawnBossEvent();
+    });
+    document.getElementById('debug-btn-heal').addEventListener('click', () => {
+      this.hp = this.maxHp;
+      this.updateHUD();
+    });
+    document.getElementById('debug-btn-god').addEventListener('click', (e) => {
+      this.godMode = !this.godMode;
+      e.target.classList.toggle('active-god', this.godMode);
+    });
+    document.getElementById('debug-btn-wave').addEventListener('click', () => {
+      this.bricks = [];
+      this.checkWaveClear();
+    });
+    document.getElementById('debug-btn-burst').addEventListener('click', () => {
+      this.burstCooldown = 0;
+    });
+  }
+
+  updateDebugStats() {
+    const now = performance.now();
+    const delta = now - this.lastFrameTime;
+    this.lastFrameTime = now;
+    if (delta > 0) {
+      this.fps = Math.round(1000 / delta);
+    }
+
+    const fpsEl = document.getElementById('dbg-fps');
+    const ballsEl = document.getElementById('dbg-balls');
+    const enemiesEl = document.getElementById('dbg-enemies');
+    const gemsEl = document.getElementById('dbg-gems');
+
+    if (fpsEl) fpsEl.textContent = this.fps;
+    if (ballsEl) ballsEl.textContent = this.balls.length;
+    if (enemiesEl) enemiesEl.textContent = this.bricks.filter(b => !b.destroyed).length;
+    if (gemsEl) gemsEl.textContent = this.expGems.length;
   }
 
   gameLoop(timestamp) {

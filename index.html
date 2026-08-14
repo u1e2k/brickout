@@ -2,16 +2,30 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ORB x PIT - 深淵の魔球サバイバー</title>
   <meta name="description" content="深淵のモンスターを多彩な属性魔球と遺物アクセサリで撃退する、ローグライト・ブロック崩しサバイバルゲーム。">
+  
+  <!-- Open Graph / Facebook / Discord -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://orbxpit.game/">
+  <meta property="og:title" content="ORB x PIT - 深淵の魔球サバイバー">
+  <meta property="og:description" content="深淵のモンスターを多彩な属性魔球と遺物アクセサリで撃退する、ローグライト・ブロック崩しサバイバルゲーム！">
+  <meta property="og:image" content="./assets/ogp.png">
+
+  <!-- Twitter / X Cards -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ORB x PIT - 深淵の魔球サバイバー">
+  <meta name="twitter:description" content="深淵のモンスターを多彩な属性魔球と遺物アクセサリで撃退する、ローグライト・ブロック崩しサバイバルゲーム！">
+  <meta name="twitter:image" content="./assets/ogp.png">
+
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div class="game-wrapper">
@@ -100,7 +114,7 @@
 
           <div class="start-actions">
             <button id="start-game-btn" class="cyber-btn primary large">
-              <span>⚔️ ピット（深淵）へ潜入開始 (SPACE)</span>
+              <span>⚔️ ピット（深淵）へ潜入開始 (SPACE / タップ)</span>
             </button>
           </div>
         </div>
@@ -112,7 +126,7 @@
           <div class="levelup-header">
             <span class="levelup-badge">LEVEL UP!</span>
             <h2>強化オーブ・遺物（レリック）を選択</h2>
-            <p class="levelup-sub">数字キー [ 1 ] [ 2 ] [ 3 ] または矢印 + SPACE で選択</p>
+            <p class="levelup-sub">タップ または [ 1 ] [ 2 ] [ 3 ] / 矢印 + SPACE で選択</p>
           </div>
           <div class="card-choices-grid" id="card-choices-grid">
             <!-- 3枚のスキルカードをJSで生成 -->
@@ -157,9 +171,15 @@
             </div>
           </div>
 
-          <button id="retry-btn" class="cyber-btn primary large">
-            <span>🏕️ 拠点キャンプへ戻る (SPACE)</span>
-          </button>
+          <div class="result-actions">
+            <button id="share-x-btn" class="cyber-btn x-share-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>𝕏 でスコアをポスト</span>
+            </button>
+            <button id="retry-btn" class="cyber-btn primary large">
+              <span>🏕️ 拠点キャンプへ戻る (SPACE)</span>
+            </button>
+          </div>
         </div>
       </div>
     </main>
@@ -167,18 +187,21 @@
     <!-- Footer Guide -->
     <footer class="footer-hud">
       <div class="hud-helper">
-        <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> / マウス : 移動</span>
-        <span><kbd>SPACE</kbd> : 一斉バースト射出</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / タッチ・ドラッグ : 前後左右移動</span>
+        <span><kbd>SPACE</kbd> / タップ : 一斉バースト射出</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> : 強化選択</span>
         <span><kbd>P</kbd> : ポーズ</span>
         <span><kbd>M</kbd> : 消音</span>
       </div>
     </footer>
+
+    <!-- Debug Panel Container (Active only if ?debug=true) -->
+    <aside id="debug-panel" class="debug-panel hidden"></aside>
   </div>
 
-  <script src="js/audio.js?v=7"></script>
-  <script src="js/particles.js?v=7"></script>
-  <script src="js/entities.js?v=7"></script>
-  <script src="js/game.js?v=7"></script>
+  <script src="js/audio.js?v=8"></script>
+  <script src="js/particles.js?v=8"></script>
+  <script src="js/entities.js?v=8"></script>
+  <script src="js/game.js?v=8"></script>
 </body>
 </html>
