@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CYBER BREAKOUT - ネオン・ブロック崩し</title>
+  <meta name="description" content="キーボードで快適に遊べる、サイバーネオン風のエフェクト満載なブロック崩しゲーム。">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <div class="game-wrapper">
+    <!-- Header / HUD Bar -->
+    <header class="hud-container">
+      <div class="hud-item hud-level">
+        <span class="hud-label">STAGE</span>
+        <span class="hud-value" id="hud-stage">1</span>
+      </div>
+      <div class="hud-item hud-score">
+        <span class="hud-label">SCORE</span>
+        <span class="hud-value" id="hud-score">000000</span>
+      </div>
+      <div class="hud-item hud-highscore">
+        <span class="hud-label">HIGH SCORE</span>
+        <span class="hud-value" id="hud-highscore">000000</span>
+      </div>
+      <div class="hud-item hud-combo">
+        <span class="hud-label">COMBO</span>
+        <span class="hud-value" id="hud-combo">x0</span>
+      </div>
+      <div class="hud-item hud-lives">
+        <span class="hud-label">LIVES</span>
+        <div class="lives-indicator" id="hud-lives">
+          <span class="life-orb active"></span>
+          <span class="life-orb active"></span>
+          <span class="life-orb active"></span>
+        </div>
+      </div>
+      <div class="hud-controls">
+        <div class="volume-control" title="音量調整">
+          <button id="sound-btn" class="hud-btn" title="サウンド切り替え (M)" aria-label="Toggle Sound">
+            <span class="icon">🔊</span>
+          </button>
+          <input type="range" id="volume-slider" min="0" max="100" value="70" class="cyber-slider" title="音量スライダー" aria-label="Volume Slider">
+        </div>
+        <button id="pause-btn" class="hud-btn" title="ポーズ (P / Esc)" aria-label="Pause Game">
+          <span class="icon">⏸</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Canvas Play Area -->
+    <main class="canvas-container" id="canvas-container">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+      <!-- Active Powerups Bar -->
+      <div class="active-powerups-hud" id="active-powerups-hud"></div>
+
+      <!-- Start Overlay -->
+      <div class="modal-overlay" id="start-modal">
+        <div class="modal-card">
+          <div class="neon-title-box">
+            <h1 class="game-title">CYBER<span class="highlight">BREAKOUT</span></h1>
+            <p class="subtitle">RETRO-FUTURISTIC BRICK BREAKER</p>
+          </div>
+          
+          <div class="instructions-box">
+            <h3><span class="key-icon">⌨️</span> 操作方法</h3>
+            <div class="key-grid">
+              <div class="key-item">
+                <span class="key-badge">←</span> <span class="key-badge">→</span> または <span class="key-badge">A</span> <span class="key-badge">D</span>
+                <span class="key-desc">パドル移動</span>
+              </div>
+              <div class="key-item">
+                <span class="key-badge large">SPACE</span>
+                <span class="key-desc">ボール発射 / レーザー</span>
+              </div>
+              <div class="key-item">
+                <span class="key-badge">P</span> / <span class="key-badge">ESC</span>
+                <span class="key-desc">一時停止</span>
+              </div>
+              <div class="key-item">
+                <span class="key-badge">M</span>
+                <span class="key-desc">サウンド ON/OFF</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="powerups-guide">
+            <div class="item-badge" title="マルチボール"><span class="item-icon ball">⚽</span>分裂</div>
+            <div class="item-badge" title="ワイドパドル"><span class="item-icon wide">📏</span>拡張</div>
+            <div class="item-badge" title="レーザーパドル"><span class="item-icon laser">🔫</span>レーザー</div>
+            <div class="item-badge" title="ファイアボール"><span class="item-icon fire">🔥</span>貫通</div>
+            <div class="item-badge" title="セーフティバリア"><span class="item-icon shield">🛡️</span>落下防止</div>
+            <div class="item-badge bonus" title="動く的：撃破で+2500点＆アイテム確定！"><span class="item-icon drone">🛸</span>ボーナス的</div>
+          </div>
+
+          <button id="start-game-btn" class="cyber-btn primary">
+            <span>PRESS SPACE TO START</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div class="modal-overlay hidden" id="pause-modal">
+        <div class="modal-card mini">
+          <h2 class="pause-title">PAUSED</h2>
+          <p class="pause-hint">一時停止中</p>
+          <div class="modal-buttons">
+            <button id="resume-btn" class="cyber-btn primary">再開 (SPACE / P)</button>
+            <button id="restart-from-pause-btn" class="cyber-btn secondary">リスタート</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over / Victory Overlay -->
+      <div class="modal-overlay hidden" id="game-over-modal">
+        <div class="modal-card">
+          <h2 class="result-title" id="result-title">GAME OVER</h2>
+          <p class="result-subtitle" id="result-subtitle">システムダウン</p>
+          
+          <div class="result-stats">
+            <div class="stat-box">
+              <span class="stat-label">FINAL SCORE</span>
+              <span class="stat-value" id="final-score">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">HIGH SCORE</span>
+              <span class="stat-value" id="result-highscore">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">STAGE REACHED</span>
+              <span class="stat-value" id="final-stage">1</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">MAX COMBO</span>
+              <span class="stat-value" id="final-combo">x0</span>
+            </div>
+          </div>
+
+          <button id="retry-btn" class="cyber-btn primary">
+            <span>PLAY AGAIN (SPACE)</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer Controls HUD -->
+    <footer class="footer-hud">
+      <div class="hud-helper">
+        <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> : 移動</span>
+        <span><kbd>SPACE</kbd> : 発射/ショット</span>
+        <span><kbd>P</kbd> : ポーズ</span>
+        <span><kbd>M</kbd> : 消音</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/particles.js?v=3"></script>
+  <script src="js/entities.js?v=3"></script>
+  <script src="js/game.js?v=3"></script>
+</body>
+</html>
