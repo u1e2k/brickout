@@ -227,6 +227,8 @@ class Game {
     // 入力
     this.keys = {};
     this.mouseX = null;
+    this.currentChoices = [];
+    this.selectedCardIndex = 0;
 
     this.initEventListeners();
     this.renderTownHub();
@@ -240,6 +242,37 @@ class Game {
       if (e.key) {
         this.keys[e.key] = true;
         this.keys[e.key.toLowerCase()] = true;
+      }
+
+      // レベルアップモーダル表示中のキーボード操作
+      if (this.state === 'LEVELUP') {
+        if (e.code === 'Digit1' || e.code === 'Numpad1' || e.key === '1') {
+          e.preventDefault();
+          this.selectUpgradeCard(0);
+          return;
+        } else if (e.code === 'Digit2' || e.code === 'Numpad2' || e.key === '2') {
+          e.preventDefault();
+          this.selectUpgradeCard(1);
+          return;
+        } else if (e.code === 'Digit3' || e.code === 'Numpad3' || e.key === '3') {
+          e.preventDefault();
+          this.selectUpgradeCard(2);
+          return;
+        } else if (e.code === 'ArrowLeft' || e.key === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          this.selectedCardIndex = (this.selectedCardIndex + 2) % 3;
+          this.updateCardSelectionHighlight();
+          return;
+        } else if (e.code === 'ArrowRight' || e.key === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          this.selectedCardIndex = (this.selectedCardIndex + 1) % 3;
+          this.updateCardSelectionHighlight();
+          return;
+        } else if (e.code === 'Enter' || e.code === 'Space' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.selectUpgradeCard(this.selectedCardIndex);
+          return;
+        }
       }
 
       if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
@@ -592,12 +625,14 @@ class Game {
 
     // プールから重複なしで3枚ランダム抽出
     const shuffled = [...UPGRADE_CARD_POOL].sort(() => 0.5 - Math.random());
-    const choices = shuffled.slice(0, 3);
+    this.currentChoices = shuffled.slice(0, 3);
+    this.selectedCardIndex = 0;
 
     let html = '';
-    choices.forEach((card, idx) => {
+    this.currentChoices.forEach((card, idx) => {
       html += `
-        <div class="skill-card ${card.rarity}" data-idx="${idx}">
+        <div class="skill-card ${card.rarity} ${idx === 0 ? 'selected' : ''}" data-idx="${idx}">
+          <div class="card-key-badge">[ ${idx + 1} ]</div>
           <div class="card-icon">${card.icon}</div>
           <span class="card-type">${card.type}</span>
           <h3 class="card-title">${card.title}</h3>
@@ -611,14 +646,30 @@ class Game {
 
     this.cardChoicesGrid.querySelectorAll('.skill-card').forEach((el, idx) => {
       el.addEventListener('click', () => {
-        window.soundManager.cardSelect();
-        choices[idx].apply(this);
-        this.levelupModal.classList.add('hidden');
-        this.state = 'PLAYING';
-        this.updateHUD();
-        requestAnimationFrame((t) => this.gameLoop(t));
+        this.selectUpgradeCard(idx);
       });
     });
+  }
+
+  updateCardSelectionHighlight() {
+    const cards = this.cardChoicesGrid.querySelectorAll('.skill-card');
+    cards.forEach((card, idx) => {
+      if (idx === this.selectedCardIndex) {
+        card.classList.add('selected');
+      } else {
+        card.classList.remove('selected');
+      }
+    });
+  }
+
+  selectUpgradeCard(idx) {
+    if (!this.currentChoices || !this.currentChoices[idx]) return;
+    window.soundManager.cardSelect();
+    this.currentChoices[idx].apply(this);
+    this.levelupModal.classList.add('hidden');
+    this.state = 'PLAYING';
+    this.updateHUD();
+    requestAnimationFrame((t) => this.gameLoop(t));
   }
 
   // ボールとモンスターブロックの衝突処理
