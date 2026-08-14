@@ -159,11 +159,33 @@ class SoundManager {
     if (!this.enabled) return;
     this.init();
     const notes = [523.25, 659.25, 783.99, 1046.50];
-    notes.forEach((freq, idx) => {
-      setTimeout(() => {
-        this.playTone(freq, 'triangle', 0.2, 0.25);
-      }, idx * 70);
+    notes.forEach((freq, i) => {
+      setTimeout(() => this.playTone(freq, 'triangle', 0.12, 0.2), i * 55);
     });
+  }
+
+  // 敵の射撃音
+  enemyShoot() {
+    if (!this.enabled) return;
+    this.init();
+    this.playTone(280, 'sine', 0.06, 0.12);
+  }
+
+  // ボスの弾幕射撃音
+  bossShoot() {
+    if (!this.enabled) return;
+    this.init();
+    this.playTone(180, 'sawtooth', 0.15, 0.25);
+    setTimeout(() => this.playTone(140, 'sawtooth', 0.12, 0.2), 40);
+  }
+
+  // ボス襲来警告サイレン音
+  bossWarning() {
+    if (!this.enabled) return;
+    this.init();
+    this.playTone(440, 'sawtooth', 0.35, 0.4);
+    setTimeout(() => this.playTone(330, 'sawtooth', 0.35, 0.4), 200);
+    setTimeout(() => this.playTone(440, 'sawtooth', 0.4, 0.5), 400);
   }
 
   // カード選択音

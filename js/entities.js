@@ -182,25 +182,32 @@ class Paddle {
   }
 }
 
-// ボールクラス（各属性対応）
+// ボールクラス（各属性・レベル対応）
 class Ball {
-  constructor(x, y, typeId = 'NORMAL', isSubBall = false) {
+  constructor(x, y, typeId = 'NORMAL', isSubBall = false, level = 1) {
     this.x = x;
     this.y = y;
     this.typeId = typeId;
+    this.level = level;
     this.config = BALL_TYPES[typeId] || BALL_TYPES.NORMAL;
     this.radius = isSubBall ? 4.5 : 6.5;
     this.isSubBall = isSubBall;
     this.vx = 0;
     this.vy = 0;
-    this.speed = this.config.speed;
+    this.speed = this.config.speed + (level - 1) * 0.4;
     this.stuck = false;
     this.trail = [];
     this.maxTrailLength = 6;
     this.destroyed = false;
 
-    // アイアンボール（NORMAL）専用：最下部1回反射能力
-    this.bottomBounces = (typeId === 'NORMAL' && !isSubBall) ? 1 : 0;
+    // アイアンボール（NORMAL）専用：レベルごとの最下部反射能力
+    if (typeId === 'NORMAL' && !isSubBall) {
+      if (level === 1) this.bottomBounces = 1;
+      else if (level === 2) this.bottomBounces = 2;
+      else this.bottomBounces = 999; // Lv3: 実質無限バウンス
+    } else {
+      this.bottomBounces = 0;
+    }
   }
 
   launch(vx, vy) {
@@ -244,11 +251,11 @@ class Ball {
       window.soundManager.ballHit();
     }
 
-    // アイアンボール専用：最下部1回反射（バウンス）
+    // アイアンボール専用：最下部反射（バウンス）
     if (this.bottomBounces > 0 && this.y + this.radius >= canvasHeight - 2 && this.vy > 0) {
       this.y = canvasHeight - this.radius - 3;
       this.vy = -Math.abs(this.vy);
-      this.bottomBounces--;
+      if (this.level < 3) this.bottomBounces--;
       window.soundManager.ballHit();
       window.particleSystem.createShockwave(this.x, canvasHeight - 5, '#ffffff', 45);
       window.particleSystem.addFloatingText(this.x, canvasHeight - 25, '⚪ IRON BOUNCE!', '#ffffff', 13);
@@ -326,26 +333,25 @@ class Ball {
 
 // モンスターブロック（敵）
 class MonsterBrick {
-  constructor(x, y, width, height, maxHp = 50, type = 'NORMAL', species = 'SLIME', sizeCategory = 'NORMAL') {
+  constructor(x, targetY, width, height, maxHp = 50, type = 'NORMAL', species = 'SLIME', sizeCategory = 'NORMAL') {
     this.x = x;
-    this.baseY = y;
-    this.y = y;
+    this.targetY = targetY;
+    // 画面外の上部（-60px〜-30px）からゆっくり進入してスポーン
+    this.y = -60 - Math.random() * 40;
     this.width = width;
     this.height = height;
     this.sizeCategory = sizeCategory; // 'MINI' | 'NORMAL' | 'LARGE' | 'GIANT'
     this.type = type; // 'NORMAL' | 'ELITE' | 'BOSS'
     this.species = species; // 'SLIME' | 'BAT' | 'GOLEM' | 'EYE' | 'SKULL' | 'DRAGON'
     
-    // サイズによるステータス倍率
     let sizeMultiplier = 1.0;
     if (sizeCategory === 'MINI') sizeMultiplier = 0.65;
     else if (sizeCategory === 'LARGE') sizeMultiplier = 1.6;
-    else if (sizeCategory === 'GIANT') sizeMultiplier = 2.8;
+    else if (sizeCategory === 'GIANT') sizeMultiplier = 3.2;
 
     this.maxHp = Math.round(maxHp * sizeMultiplier);
     this.hp = this.maxHp;
 
-    // 種族に応じたテーマカラー
     if (type === 'BOSS') {
       this.color = '#ff0055';
     } else if (type === 'ELITE') {
@@ -358,25 +364,41 @@ class MonsterBrick {
       else this.color = '#00f0ff';
     }
 
-    const baseExp = type === 'BOSS' ? 150 : (type === 'ELITE' ? 50 : (sizeCategory === 'MINI' ? 10 : (sizeCategory === 'LARGE' ? 25 : 15)));
-    const baseGold = type === 'BOSS' ? 25 : (type === 'ELITE' ? 8 : (sizeCategory === 'LARGE' ? 4 : 2));
+    const baseExp = type === 'BOSS' ? 200 : (type === 'ELITE' ? 60 : (sizeCategory === 'MINI' ? 10 : (sizeCategory === 'LARGE' ? 25 : 15)));
+    const baseGold = type === 'BOSS' ? 30 : (type === 'ELITE' ? 10 : (sizeCategory === 'LARGE' ? 4 : 2));
     this.expReward = baseExp;
     this.goldReward = baseGold;
     this.destroyed = false;
 
-    // 滑らかな下降速度（小型はやや速く、大型は重々しく）
-    const speedByScale = sizeCategory === 'MINI' ? 0.10 : (sizeCategory === 'LARGE' ? 0.065 : (sizeCategory === 'GIANT' ? 0.05 : 0.08));
+    // 滑らかな下降速度（px/frame）
+    const speedByScale = sizeCategory === 'MINI' ? 0.09 : (sizeCategory === 'LARGE' ? 0.065 : (sizeCategory === 'GIANT' ? 0.045 : 0.075));
     this.descendSpeed = speedByScale;
 
-    // アニメーション用変数
+    // スポーン時の初期降下速度（目標位置に到達するまではやや速めにスムーズ進入）
+    this.isSpawning = true;
+
     this.animTime = Math.random() * 100;
     this.floatOffset = Math.random() * Math.PI * 2;
 
-    // 状態異常
     this.burnTicks = 0;
     this.poisonTicks = 0;
     this.frozenTicks = 0;
     this.hitFlash = 0;
+
+    // 飛び道具攻撃タイマー
+    if (this.type === 'BOSS') {
+      this.shootInterval = 85; // ボスは約1.4秒ごとに弾幕
+      this.shootTimer = 60;
+    } else if (this.type === 'ELITE' || this.species === 'SKULL') {
+      this.shootInterval = 160 + Math.random() * 80; // エリートは約3秒ごと
+      this.shootTimer = this.shootInterval;
+    } else if (this.species === 'EYE' || this.species === 'BAT') {
+      this.shootInterval = 220 + Math.random() * 120; // ビホルダー/バットは約4〜5秒ごと
+      this.shootTimer = this.shootInterval;
+    } else {
+      this.shootInterval = 0; // スライム・ゴーレムは射撃なし（体当たり）
+      this.shootTimer = 0;
+    }
   }
 
   takeDamage(amount, isCritical = false) {
@@ -408,19 +430,37 @@ class MonsterBrick {
     }
   }
 
-  update(chronoSlowFactor = 1.0) {
+  update(chronoSlowFactor = 1.0, paddle = null, projectiles = []) {
     if (this.hitFlash > 0) this.hitFlash--;
 
     this.animTime += 0.08;
     this.floatOffset += 0.04;
 
-    // スムーズなゆっくり降下
-    let currentSpeed = this.descendSpeed * chronoSlowFactor;
-    if (this.frozenTicks > 0) {
-      currentSpeed *= 0.2;
-      this.frozenTicks--;
+    // スポーン時は画面上部外から目標位置へスムーズに降りて進入
+    if (this.isSpawning) {
+      this.y += (this.targetY - this.y) * 0.06 + 0.6;
+      if (this.y >= this.targetY) {
+        this.y = this.targetY;
+        this.isSpawning = false;
+      }
+    } else {
+      // 通常時のゆっくりした進軍降下
+      let currentSpeed = this.descendSpeed * chronoSlowFactor;
+      if (this.frozenTicks > 0) {
+        currentSpeed *= 0.2;
+        this.frozenTicks--;
+      }
+      this.y += currentSpeed;
     }
-    this.y += currentSpeed;
+
+    // 飛び道具攻撃の実行
+    if (!this.isSpawning && this.shootInterval > 0 && paddle && this.frozenTicks <= 0) {
+      this.shootTimer--;
+      if (this.shootTimer <= 0) {
+        this.shootTimer = this.shootInterval;
+        this.fireProjectiles(paddle, projectiles);
+      }
+    }
 
     // 炎上ドットダメージ
     if (this.burnTicks > 0) {
@@ -442,6 +482,51 @@ class MonsterBrick {
       if (this.poisonTicks % 20 === 0) {
         this.takeDamage(6, false);
       }
+    }
+  }
+
+  // 飛び道具発射処理
+  fireProjectiles(paddle, projectiles) {
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height;
+    const targetX = paddle.x + paddle.width / 2;
+    const targetY = paddle.y;
+    const angle = Math.atan2(targetY - cy, targetX - cx);
+
+    if (this.type === 'BOSS') {
+      window.soundManager.bossShoot();
+      const pattern = Math.floor(Math.random() * 3);
+      if (pattern === 0) {
+        // ① 5-WAY ドラゴンフレイム弾幕
+        for (let i = -2; i <= 2; i++) {
+          const a = angle + i * 0.22;
+          projectiles.push(new EnemyProjectile(cx, cy, Math.cos(a) * 3.2, Math.sin(a) * 3.2, 12, '#ff3300', 7));
+        }
+      } else if (pattern === 1) {
+        // ② 超巨大火球メテオ
+        projectiles.push(new EnemyProjectile(cx, cy, Math.cos(angle) * 2.5, Math.sin(angle) * 2.5, 25, '#ff0055', 12, true));
+      } else {
+        // ③ 8方向リング放電
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          projectiles.push(new EnemyProjectile(cx, cy, Math.cos(a) * 2.8, Math.sin(a) * 2.8, 10, '#00f0ff', 6));
+        }
+      }
+    } else if (this.type === 'ELITE' || this.species === 'SKULL') {
+      window.soundManager.enemyShoot();
+      // 2連射ダークショット
+      for (let i = -0.15; i <= 0.15; i += 0.3) {
+        const a = angle + i;
+        projectiles.push(new EnemyProjectile(cx, cy, Math.cos(a) * 3.0, Math.sin(a) * 3.0, 10, '#c084fc', 5));
+      }
+    } else if (this.species === 'EYE') {
+      window.soundManager.enemyShoot();
+      // 単眼エナジー弾
+      projectiles.push(new EnemyProjectile(cx, cy, Math.cos(angle) * 2.8, Math.sin(angle) * 2.8, 8, '#f59e0b', 5));
+    } else if (this.species === 'BAT') {
+      window.soundManager.enemyShoot();
+      // 音波弾
+      projectiles.push(new EnemyProjectile(cx, cy, Math.cos(angle) * 3.2, Math.sin(angle) * 3.2, 7, '#a855f7', 4.5));
     }
   }
 
@@ -740,3 +825,80 @@ class ExpGem {
     ctx.restore();
   }
 }
+
+// 敵の飛び道具（敵弾・ボス弾幕・メテオ）
+class EnemyProjectile {
+  constructor(x, y, vx, vy, damage = 10, color = '#ff3344', radius = 6, isMeteor = false) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.damage = damage;
+    this.color = color;
+    this.radius = radius;
+    this.isMeteor = isMeteor;
+    this.trail = [];
+    this.destroyed = false;
+  }
+
+  update(paddle, canvasWidth, canvasHeight) {
+    this.trail.unshift({ x: this.x, y: this.y });
+    if (this.trail.length > 5) this.trail.pop();
+
+    this.x += this.vx;
+    this.y += this.vy;
+
+    // パドルへの直撃判定
+    if (
+      this.y + this.radius >= paddle.y &&
+      this.y - this.radius <= paddle.y + paddle.height &&
+      this.x + this.radius >= paddle.x &&
+      this.x - this.radius <= paddle.x + paddle.width
+    ) {
+      this.destroyed = true;
+      return 'hit_paddle';
+    }
+
+    // 画面外
+    if (
+      this.x < -20 || this.x > canvasWidth + 20 ||
+      this.y < -30 || this.y > canvasHeight + 30
+    ) {
+      this.destroyed = true;
+    }
+
+    return null;
+  }
+
+  draw(ctx) {
+    if (this.destroyed) return;
+    ctx.save();
+
+    // トレイル
+    for (let i = 0; i < this.trail.length; i++) {
+      const pos = this.trail[i];
+      const ratio = 1 - (i / this.trail.length);
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, this.radius * ratio * 0.8, 0, Math.PI * 2);
+      ctx.fillStyle = this.color;
+      ctx.globalAlpha = ratio * 0.4;
+      ctx.fill();
+    }
+
+    // 弾丸コア
+    ctx.globalAlpha = 1.0;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = this.color;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
